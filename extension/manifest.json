@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "SafeFit – Chọn size riêng tư",
+  "version": "1.0.0",
+  "description": "So sánh số đo với bảng size ngay trên cửa hàng, dữ liệu lưu cục bộ.",
+  "permissions": ["storage"],
+  "host_permissions": [ "http://localhost/*", "http://127.0.0.1/*", "https://*.github.io/*" ],
+  "action": {
+    "default_title": "SafeFit",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*", "http://127.0.0.1/*", "https://*.github.io/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["libs/three*.js"],
+      "matches": ["http://localhost/*", "http://127.0.0.1/*", "https://*.github.io/*"]
+    }
+  ]
+}

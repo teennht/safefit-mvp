@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SafeFit</title><link rel="stylesheet" href="popup.css"></head>
+<body><main class="app">
+  <header class="header"><div class="logo-mark">S</div><div><h1>SafeFit</h1><p>Chọn size vừa vặn với bạn</p></div></header>
+  <div class="privacy"><span class="lock">●</span><span><strong>Bảo mật cục bộ</strong><br>Dữ liệu chỉ lưu trên trình duyệt, không gửi lên server. Bạn có thể xóa bất cứ lúc nào.</span></div>
+  <section id="setup-view"><div class="section-heading"><h2 id="form-heading">Tạo hồ sơ</h2><span class="step">HỒ SƠ CÁ NHÂN</span></div><p class="intro">Nhập những thông số bạn có để SafeFit gợi ý size phù hợp.</p>
+    <form id="profile-form"><label>Tên hồ sơ <span>không bắt buộc</span><input name="name" type="text" maxlength="40" placeholder="Ví dụ: Của tôi, Đi làm"></label><label>Giới tính<select name="gender"><option value="female" selected>Nữ</option><option value="male">Nam</option></select></label>
+      <div class="row"><label>Chiều cao <span>cm</span><input name="height" type="number" min="100" max="230" placeholder="165"></label><label>Cân nặng <span>kg</span><input name="weight" type="number" min="30" max="250" step="0.1" placeholder="58"></label></div>
+      <fieldset><legend>Số đo 3 vòng <small>(cm, không bắt buộc)</small></legend><div class="row three"><label>Ngực<input name="chest" type="number" min="40" max="180" placeholder="86"></label><label>Eo<input name="waist" type="number" min="40" max="180" placeholder="68"></label><label>Mông<input name="hip" type="number" min="40" max="200" placeholder="94"></label></div></fieldset>
+      <div class="or"><span>HOẶC</span></div><label class="quick-label" for="usualSize">Size áo bạn thường mặc vừa nhất</label><select name="usualSize" id="usualSize"><option value="">Chọn size (không bắt buộc)</option><option value="S">S</option><option value="M">M</option><option value="L">L</option><option value="XL">XL</option></select>
+      <p class="form-error" id="form-error" role="alert"></p><button class="primary" type="submit">Lưu hồ sơ</button><button class="secondary" id="cancel-edit" type="button">Hủy sửa</button>
+    </form></section>
+  <section id="profile-view" hidden><div class="section-heading"><h2>Hồ sơ đang chọn</h2><span class="ready">● ĐÃ LƯU</span></div><p class="intro">Chọn hồ sơ để đổi số đo tư vấn trên cửa hàng.</p><div id="profile-summary" class="profile-summary"></div><div id="history-list" class="history-list" aria-label="Lịch sử hồ sơ"></div><button class="primary add-profile" type="button">Thêm hồ sơ mới</button><button class="danger" id="delete-button" type="button">Xóa tất cả hồ sơ</button></section>
+  <footer>Chỉ lưu trên thiết bị này · SafeFit</footer>
+</main><script src="popup.js"></script></body></html>
