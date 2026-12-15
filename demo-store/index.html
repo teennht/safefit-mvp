@@ -5,29 +5,261 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chạm Studio | Thời trang dễ mặc</title>
   <style>
-    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20231f;background:#f7f8f5;font-synthesis:none}*{box-sizing:border-box}body{margin:0}.top{background:#18251f;color:#fff;padding:12px max(24px,calc((100% - 1120px)/2));font-size:13px}.nav{background:#fff;border-bottom:1px solid #e9ece8}.nav-inner{max-width:1120px;margin:auto;padding:20px 24px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:22px;font-weight:800;letter-spacing:1.5px;color:#1d513a}.brand span{color:#ef9c61}.nav small{color:#687169}.wrap{max-width:1120px;margin:0 auto;padding:38px 24px 64px}.intro{margin-bottom:28px}.eyebrow{color:#7b8f7d;text-transform:uppercase;letter-spacing:1.6px;font-size:11px;font-weight:700}.intro h1{font-size:34px;letter-spacing:-1px;margin:8px 0}.intro p{color:#737c73;margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.card{background:white;border:1px solid #e9ece8;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px #23332208}.visual{height:230px;display:grid;place-items:center;position:relative}.visual:before{content:"";position:absolute;width:170px;height:170px;border-radius:50%;background:#ffffff54}.visual svg{position:relative;width:145px;height:165px;filter:drop-shadow(0 10px 10px #1a251b18)}.tee{background:#e6eee4}.shirt{background:#f2e8db}.pants{background:#e6eaf0}.tag{position:absolute;left:14px;top:14px;background:#fff;border-radius:20px;padding:6px 10px;font-size:10px;font-weight:700;letter-spacing:.4px}.info{padding:17px}.info h2{font-size:16px;margin:0 0 7px}.desc{font-size:12px;color:#858d85;margin:0 0 15px}.price{font-size:17px;font-weight:750;color:#1d513a}.price del{font-size:12px;color:#a4aaa4;font-weight:400;margin-left:6px}.colors{display:flex;gap:6px;margin:13px 0}.swatch{width:13px;height:13px;border-radius:50%;border:1px solid #ddd}.size-table{width:100%;border-collapse:collapse;font-size:10px;color:#606960;margin:13px 0 14px}.size-table th,.size-table td{text-align:center;padding:7px 3px;border-bottom:1px solid #eef0ed}.size-table th{font-weight:700;color:#34463a;background:#f7f9f6}.size-table caption{text-align:left;font-size:11px;font-weight:700;color:#34463a;padding-bottom:7px}.btn{width:100%;background:#1d513a;color:#fff;border:0;border-radius:9px;padding:11px;font-weight:700;cursor:pointer}.btn:hover{background:#17432f}.hint{margin-top:25px;padding:15px 18px;border-radius:12px;background:#edf3ec;color:#526653;font-size:12px;line-height:1.6}.hint b{color:#1d513a}@media(max-width:760px){.grid{grid-template-columns:1fr}.visual{height:200px}.wrap{padding-top:26px}.intro h1{font-size:28px}}
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20231f;background:#f7f8f5;font-synthesis:none}
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f8f5}
+    .top{background:#18251f;color:#fff;padding:12px max(24px,calc((100% - 1180px)/2));font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .nav{background:#fff;border-bottom:1px solid #e9ece8}
+    .nav-inner{max-width:1180px;margin:auto;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .brand{font-size:22px;font-weight:800;letter-spacing:1.5px;color:#1d513a}
+    .brand span{color:#ef9c61}
+    .nav small{color:#687169}
+    .wrap{max-width:1180px;margin:0 auto;padding:38px 24px 64px}
+    .intro{margin-bottom:28px}
+    .eyebrow{color:#7b8f7d;text-transform:uppercase;letter-spacing:1.6px;font-size:11px;font-weight:700}
+    .intro h1{font-size:34px;letter-spacing:-1px;margin:8px 0}
+    .intro p{color:#737c73;margin:0}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px;align-items:start}
+    .card{background:#fff;border:1px solid #e9ece8;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px #23332208;min-width:0}
+    .visual{position:relative;aspect-ratio:3/4;background:#eceee9;overflow:hidden}
+    .visual img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s ease}
+    .visual img.ready{opacity:1}
+    .visual .missing{position:absolute;inset:0;display:grid;place-items:center;color:#8b948b;font-size:12px;text-align:center;padding:20px}
+    .tag{position:absolute;left:14px;top:14px;z-index:2;background:#fff;border-radius:20px;padding:6px 10px;font-size:10px;font-weight:700;letter-spacing:.4px;box-shadow:0 2px 8px #0000000f}
+    .views{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+    .view-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffffb0;background:#ffffffd9;backdrop-filter:blur(6px);color:#34463a;border-radius:999px;padding:6px 11px;font:inherit;font-size:11px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s}
+    .view-btn:hover{background:#fff}
+    .view-btn[aria-pressed="true"]{background:#1d513a;border-color:#1d513a;color:#fff}
+    .view-btn i{width:11px;height:11px;border-radius:50%;border:1px solid #ffffffaa;flex:none}
+    .info{padding:17px}
+    .info h2{font-size:16px;margin:0 0 7px}
+    .desc{font-size:12px;color:#858d85;margin:0 0 12px}
+    .price{font-size:17px;font-weight:750;color:#1d513a}
+    .price del{font-size:12px;color:#a4aaa4;font-weight:400;margin-left:6px}
+    .color-line{font-size:11.5px;color:#606960;margin:10px 0 0}
+    .color-line b{color:#34463a}
+    .table-scroll{overflow-x:auto;margin:13px 0 14px}
+    .size-table{width:100%;border-collapse:collapse;font-size:10.5px;color:#606960}
+    .size-table th,.size-table td{text-align:center;padding:7px 4px;border-bottom:1px solid #eef0ed;white-space:nowrap}
+    .size-table thead th{font-weight:700;color:#34463a;background:#f7f9f6;white-space:normal;font-size:10px;line-height:1.25;vertical-align:bottom}
+    .size-table tbody th{font-weight:750;color:#34463a}
+    .size-table caption{text-align:left;font-size:11px;font-weight:700;color:#34463a;padding-bottom:7px}
+    .btn{width:100%;background:#1d513a;color:#fff;border:0;border-radius:9px;padding:11px;font:inherit;font-weight:700;cursor:pointer}
+    .btn:hover{background:#17432f}
+    .hint{margin-top:25px;padding:15px 18px;border-radius:12px;background:#edf3ec;color:#526653;font-size:12px;line-height:1.6}
+    .hint b{color:#1d513a}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:26px 16px 48px}.intro h1{font-size:28px}.nav-inner{padding:16px}.top{padding:10px 16px}}
   </style>
 </head>
 <body>
-  <div class="top">Miễn phí giao hàng cho đơn từ 499K <span style="float:right">Đổi trả trong 7 ngày · Hỗ trợ 09:00–21:00</span></div>
+  <div class="top"><span>Miễn phí giao hàng cho đơn từ 499K</span><span>Đổi trả trong 7 ngày · Hỗ trợ 09:00–21:00</span></div>
   <header class="nav"><div class="nav-inner"><div class="brand">CHẠM<span>.</span> STUDIO</div><small>Bộ sưu tập thường ngày &nbsp; / &nbsp; Hướng dẫn chọn size</small></div></header>
   <main class="wrap">
     <section class="intro"><div class="eyebrow">New collection · 2026</div><h1>Mặc thoải mái, vừa vặn với bạn.</h1><p>Chất liệu chọn lọc, phom dáng dễ ứng dụng mỗi ngày.</p></section>
+
     <section class="grid" aria-label="Sản phẩm">
-      <article class="card" data-product='{"id":"tee-relaxed","name":"Áo thun form rộng","sizes":{"S":{"shoulder":44,"chest":96,"waist":94,"hip":98,"length":66},"M":{"shoulder":46,"chest":102,"waist":100,"hip":104,"length":69},"L":{"shoulder":48,"chest":108,"waist":106,"hip":110,"length":72},"XL":{"shoulder":50,"chest":114,"waist":112,"hip":116,"length":75}}}'>
-        <div class="visual tee"><span class="tag">BEST SELLER</span><svg viewBox="0 0 140 160" aria-hidden="true"><path fill="#77947b" d="M43 17 25 25 8 52l22 13 9-13v89h62V52l9 13 22-13-17-27-18-8-11 12H54z"/><path fill="#91aa94" d="m43 17 11-5 8 16-12 9-9-11zm54 0-11-5-8 16 12 9 9-11z"/></svg></div>
-        <div class="info"><h2>Áo thun form rộng</h2><p class="desc">Cotton compact 250gsm · phom unisex</p><div class="price">329.000₫ <del>390.000₫</del></div><div class="colors"><i class="swatch" style="background:#77947b"></i><i class="swatch" style="background:#e8dfd0"></i><i class="swatch" style="background:#303b39"></i></div><table class="size-table"><caption>Bảng size (cm) · áo đo phẳng</caption><thead><tr><th>Size</th><th>Vai</th><th>Ngực</th><th>Eo</th><th>Dài</th></tr></thead><tbody><tr><td>S</td><td>44</td><td>96</td><td>94</td><td>66</td></tr><tr><td>M</td><td>46</td><td>102</td><td>100</td><td>69</td></tr><tr><td>L</td><td>48</td><td>108</td><td>106</td><td>72</td></tr><tr><td>XL</td><td>50</td><td>114</td><td>112</td><td>75</td></tr></tbody></table><button class="btn">Chọn mua</button></div>
+      <!-- Bảng size trong từng thẻ là nguồn số đo duy nhất: SafeFit đọc trực tiếp bảng này. -->
+      <article class="card" data-product='{"id":"ao1","name":"Áo Sơ Mi Dáng Ngắn","category":"shirt","colors":[{"name":"Hồng phấn","hex":"#F2C6D0"}]}'>
+        <div class="visual">
+          <span class="tag">MỚI VỀ</span>
+          <img data-base="assets/ao1_mattruoc" alt="Áo Sơ Mi Dáng Ngắn – mặt trước" decoding="async">
+          <div class="views" role="group" aria-label="Góc nhìn">
+            <button type="button" class="view-btn" data-view="assets/ao1_mattruoc" data-alt="mặt trước" aria-pressed="true">Mặt trước</button>
+            <button type="button" class="view-btn" data-view="assets/ao1_matsau" data-alt="mặt sau" aria-pressed="false">Mặt sau</button>
+          </div>
+        </div>
+        <div class="info">
+          <h2>Áo Sơ Mi Dáng Ngắn</h2>
+          <p class="desc">Cotton Oxford mềm · cổ đức, tay dài · phom ngắn ngang hông</p>
+          <div class="price">489.000₫ <del>560.000₫</del></div>
+          <p class="color-line">Màu: <b>Hồng phấn</b></p>
+          <div class="table-scroll"><table class="size-table">
+            <caption>Bảng size (cm)</caption>
+            <thead><tr><th>Size</th><th>Dài thân</th><th>Chiều rộng vai</th><th>Rộng thân (đo phẳng)</th><th>Dài tay từ giữa sau</th></tr></thead>
+            <tbody>
+              <tr><th>XS</th><td>50</td><td>47</td><td>56</td><td>76</td></tr>
+              <tr><th>S</th><td>51</td><td>48</td><td>58</td><td>78</td></tr>
+              <tr><th>M</th><td>52</td><td>49</td><td>60</td><td>80</td></tr>
+              <tr><th>L</th><td>53</td><td>50</td><td>62</td><td>81.5</td></tr>
+              <tr><th>XL</th><td>54</td><td>51.5</td><td>65</td><td>82.5</td></tr>
+              <tr><th>XXL</th><td>55</td><td>52.5</td><td>68</td><td>83</td></tr>
+            </tbody>
+          </table></div>
+          <button class="btn" type="button">Chọn mua</button>
+        </div>
       </article>
-      <article class="card" data-product='{"id":"shirt-slim","name":"Áo sơ mi ôm","sizes":{"S":{"shoulder":38,"chest":86,"waist":76,"hip":90,"length":62},"M":{"shoulder":40,"chest":92,"waist":82,"hip":96,"length":65},"L":{"shoulder":42,"chest":98,"waist":88,"hip":102,"length":68},"XL":{"shoulder":44,"chest":104,"waist":94,"hip":108,"length":71}}}'>
-        <div class="visual shirt"><span class="tag">ĐƯỢC YÊU THÍCH</span><svg viewBox="0 0 140 160" aria-hidden="true"><path fill="#eee5d8" d="M42 18 25 25 10 51l19 12 10-12v90h62V51l10 12 19-12-15-26-17-7-13 15H48z"/><path fill="#d6c7b2" d="m48 18 22 23 22-23-8-6-14 9-14-9z"/><path fill="#c6b69f" d="m70 41 4 0-1 99h-4z"/><circle cx="72" cy="57" r="1.5" fill="#8f806c"/><circle cx="72" cy="75" r="1.5" fill="#8f806c"/><circle cx="72" cy="93" r="1.5" fill="#8f806c"/></svg></div>
-        <div class="info"><h2>Áo sơ mi ôm</h2><p class="desc">Poplin mềm mịn · tôn dáng vừa phải</p><div class="price">459.000₫ <del>520.000₫</del></div><div class="colors"><i class="swatch" style="background:#eee5d8"></i><i class="swatch" style="background:#aab9a6"></i><i class="swatch" style="background:#d6a7a0"></i></div><table class="size-table"><caption>Bảng size (cm) · áo đo phẳng</caption><thead><tr><th>Size</th><th>Vai</th><th>Ngực</th><th>Eo</th><th>Dài</th></tr></thead><tbody><tr><td>S</td><td>38</td><td>86</td><td>76</td><td>62</td></tr><tr><td>M</td><td>40</td><td>92</td><td>82</td><td>65</td></tr><tr><td>L</td><td>42</td><td>98</td><td>88</td><td>68</td></tr><tr><td>XL</td><td>44</td><td>104</td><td>94</td><td>71</td></tr></tbody></table><button class="btn">Chọn mua</button></div>
+
+      <article class="card" data-product='{"id":"ao2","name":"Áo Polo Kẻ Ngang","category":"polo","colors":[{"name":"Xám than sọc ngang","hex":"#4A4E54"}]}'>
+        <div class="visual">
+          <span class="tag">BEST SELLER</span>
+          <img data-base="assets/ao2_mattruoc" alt="Áo Polo Kẻ Ngang – mặt trước" decoding="async">
+          <div class="views" role="group" aria-label="Góc nhìn">
+            <button type="button" class="view-btn" data-view="assets/ao2_mattruoc" data-alt="mặt trước" aria-pressed="true">Mặt trước</button>
+            <button type="button" class="view-btn" data-view="assets/ao2_3mau" data-alt="3 phối màu" aria-pressed="false">3 phối màu</button>
+          </div>
+        </div>
+        <div class="info">
+          <h2>Áo Polo Kẻ Ngang</h2>
+          <p class="desc">Vải piqué cotton · cổ bẻ, tay ngắn · sọc ngang mảnh</p>
+          <div class="price">399.000₫ <del>459.000₫</del></div>
+          <p class="color-line">Màu: <b>Xám than sọc ngang</b></p>
+          <div class="table-scroll"><table class="size-table">
+            <caption>Bảng size (cm)</caption>
+            <thead><tr><th>Size</th><th>Dài thân</th><th>Chiều rộng vai</th><th>Rộng thân (đo phẳng)</th><th>Dài tay từ giữa sau</th></tr></thead>
+            <tbody>
+              <tr><th>XS</th><td>64.5</td><td>45.5</td><td>49.5</td><td>45</td></tr>
+              <tr><th>S</th><td>66.5</td><td>47</td><td>52.5</td><td>46</td></tr>
+              <tr><th>M</th><td>69.5</td><td>48.5</td><td>55.5</td><td>48</td></tr>
+              <tr><th>L</th><td>72.5</td><td>50</td><td>58.5</td><td>50</td></tr>
+              <tr><th>XL</th><td>75.5</td><td>52</td><td>62.5</td><td>52</td></tr>
+              <tr><th>XXL</th><td>78</td><td>54</td><td>66.5</td><td>53</td></tr>
+            </tbody>
+          </table></div>
+          <button class="btn" type="button">Chọn mua</button>
+        </div>
       </article>
-      <article class="card" data-product='{"id":"pants-straight","name":"Quần ống suông","sizes":{"S":{"shoulder":0,"chest":0,"waist":66,"hip":90,"length":98},"M":{"shoulder":0,"chest":0,"waist":70,"hip":94,"length":100},"L":{"shoulder":0,"chest":0,"waist":74,"hip":98,"length":102},"XL":{"shoulder":0,"chest":0,"waist":78,"hip":102,"length":104}}}'>
-        <div class="visual pants"><span class="tag">CHẤT LIỆU MỚI</span><svg viewBox="0 0 140 160" aria-hidden="true"><path fill="#536477" d="M35 13h70l-3 54-4 80H70l-2-62-5 62H35l-4-80z"/><path fill="#687b8e" d="M35 13h70l-1 17H34z"/><path stroke="#92a0ab" stroke-width="2" d="M69 30v55M43 22v22m54-22v22"/></svg></div>
-        <div class="info"><h2>Quần ống suông</h2><p class="desc">Twill co giãn nhẹ · cạp cao thanh lịch</p><div class="price">599.000₫ <del>690.000₫</del></div><div class="colors"><i class="swatch" style="background:#536477"></i><i class="swatch" style="background:#c9c1b3"></i><i class="swatch" style="background:#26302e"></i></div><table class="size-table"><caption>Bảng size (cm) · eo & dài quần</caption><thead><tr><th>Size</th><th>Vai</th><th>Ngực</th><th>Eo</th><th>Dài</th></tr></thead><tbody><tr><td>S</td><td>—</td><td>—</td><td>66</td><td>98</td></tr><tr><td>M</td><td>—</td><td>—</td><td>70</td><td>100</td></tr><tr><td>L</td><td>—</td><td>—</td><td>74</td><td>102</td></tr><tr><td>XL</td><td>—</td><td>—</td><td>78</td><td>104</td></tr></tbody></table><button class="btn">Chọn mua</button></div>
+
+      <article class="card" data-product='{"id":"dam1","name":"Đầm Sát Nách Dáng Suông","category":"dress","colors":[{"name":"Xanh rêu","hex":"#4F6358"}]}'>
+        <div class="visual">
+          <span class="tag">ĐƯỢC YÊU THÍCH</span>
+          <img data-base="assets/dam1_mattruoc" alt="Đầm Sát Nách Dáng Suông – mặt trước" decoding="async">
+          <div class="views" role="group" aria-label="Góc nhìn">
+            <button type="button" class="view-btn" data-view="assets/dam1_mattruoc" data-alt="mặt trước" aria-pressed="true">Mặt trước</button>
+          </div>
+        </div>
+        <div class="info">
+          <h2>Đầm Sát Nách Dáng Suông</h2>
+          <p class="desc">Vải jersey rủ mềm · sát nách · tà xòe nhẹ qua gối</p>
+          <div class="price">549.000₫ <del>650.000₫</del></div>
+          <p class="color-line">Màu: <b>Xanh rêu</b></p>
+          <div class="table-scroll"><table class="size-table">
+            <caption>Bảng size (cm)</caption>
+            <thead><tr><th>Size</th><th>Dài thân</th><th>Chiều rộng vai</th><th>Rộng thân (đo phẳng)</th><th>Rộng hông</th></tr></thead>
+            <tbody>
+              <tr><th>XS</th><td>105.5</td><td>33</td><td>39</td><td>120</td></tr>
+              <tr><th>S</th><td>107.5</td><td>34</td><td>41.5</td><td>124.5</td></tr>
+              <tr><th>M</th><td>109</td><td>35</td><td>44</td><td>129</td></tr>
+              <tr><th>L</th><td>111</td><td>36</td><td>46.5</td><td>133.5</td></tr>
+            </tbody>
+          </table></div>
+          <button class="btn" type="button">Chọn mua</button>
+        </div>
+      </article>
+
+      <article class="card" data-product='{"id":"quan1","name":"Quần Ống Suông Xếp Ly","category":"pants","colors":[{"name":"Xám rêu","hex":"#5B6460"}]}'>
+        <div class="visual">
+          <span class="tag">CHẤT LIỆU MỚI</span>
+          <img data-base="assets/quan1_mattruoc" alt="Quần Ống Suông Xếp Ly – mặt trước" decoding="async">
+          <div class="views" role="group" aria-label="Góc nhìn">
+            <button type="button" class="view-btn" data-view="assets/quan1_mattruoc" data-alt="mặt trước" aria-pressed="true">Mặt trước</button>
+            <button type="button" class="view-btn" data-view="assets/quan1_matsau" data-alt="mặt sau" aria-pressed="false">Mặt sau</button>
+          </div>
+        </div>
+        <div class="info">
+          <h2>Quần Ống Suông Xếp Ly</h2>
+          <p class="desc">Twill rủ · ly trước tạo độ phồng nhẹ · ống suông dài</p>
+          <div class="price">599.000₫ <del>690.000₫</del></div>
+          <p class="color-line">Màu: <b>Xám rêu</b></p>
+          <div class="table-scroll"><table class="size-table">
+            <caption>Bảng size (cm)</caption>
+            <thead><tr><th>Size</th><th>Eo</th><th>Hông</th><th>Đùi</th><th>Dài quần</th></tr></thead>
+            <tbody>
+              <tr><th>XS</th><td>62</td><td>92</td><td>58</td><td>97</td></tr>
+              <tr><th>S</th><td>66</td><td>96</td><td>60</td><td>99</td></tr>
+              <tr><th>M</th><td>70</td><td>100</td><td>62</td><td>101</td></tr>
+              <tr><th>L</th><td>74</td><td>104</td><td>64</td><td>103</td></tr>
+              <tr><th>XL</th><td>78</td><td>108</td><td>66</td><td>105</td></tr>
+            </tbody>
+          </table></div>
+          <button class="btn" type="button">Chọn mua</button>
+        </div>
+      </article>
+
+      <article class="card" data-product='{"id":"vay1","name":"Chân Váy Lụa Dáng Dài","category":"skirt","colors":[{"name":"Đỏ rượu","hex":"#9E474E"},{"name":"Xanh cổ vịt","hex":"#1E5B70"}]}' data-color="0">
+        <div class="visual">
+          <span class="tag">2 MÀU</span>
+          <img data-base="assets/vay1_mau1" alt="Chân Váy Lụa Dáng Dài – màu đỏ rượu" decoding="async">
+          <div class="views" role="group" aria-label="Màu sắc">
+            <button type="button" class="view-btn" data-view="assets/vay1_mau1" data-alt="màu đỏ rượu" data-color-index="0" aria-pressed="true"><i style="background:#9E474E"></i>Đỏ rượu</button>
+            <button type="button" class="view-btn" data-view="assets/vay1_mau2" data-alt="màu xanh cổ vịt" data-color-index="1" aria-pressed="false"><i style="background:#1E5B70"></i>Xanh cổ vịt</button>
+          </div>
+        </div>
+        <div class="info">
+          <h2>Chân Váy Lụa Dáng Dài</h2>
+          <p class="desc">Lụa satin rủ mềm · cạp chun êm · có lớp lót</p>
+          <div class="price">459.000₫ <del>520.000₫</del></div>
+          <p class="color-line">Màu: <b class="color-name">Đỏ rượu</b></p>
+          <div class="table-scroll"><table class="size-table">
+            <caption>Bảng size (cm)</caption>
+            <thead><tr><th>Size</th><th>Rộng eo (đo êm)</th><th>Rộng hông</th><th>Dài chân váy</th><th>Dài chân váy lót</th></tr></thead>
+            <tbody>
+              <tr><th>XS</th><td>61</td><td>92</td><td>85</td><td>62</td></tr>
+              <tr><th>S</th><td>65</td><td>96</td><td>87</td><td>64</td></tr>
+              <tr><th>M</th><td>69</td><td>100</td><td>87</td><td>64</td></tr>
+              <tr><th>L</th><td>73</td><td>104</td><td>89</td><td>66</td></tr>
+            </tbody>
+          </table></div>
+          <button class="btn" type="button">Chọn mua</button>
+        </div>
       </article>
     </section>
     <aside class="hint"><b>Chọn size tự tin hơn cùng SafeFit.</b> Cài extension SafeFit để so sánh số đo riêng tư của bạn với bảng size ngay trên trang. Dữ liệu chỉ lưu trong trình duyệt.</aside>
   </main>
+
+  <script>
+    // Ảnh sản phẩm: thử lần lượt các đuôi file thường gặp và dùng đuôi đầu tiên tải được.
+    (() => {
+      const EXTS = ["png", "jpg", "jpeg", "webp", "avif", "PNG", "JPG", "JPEG", "WEBP"];
+      const resolved = new Map();
+      function resolveImage(base) {
+        if (!resolved.has(base)) {
+          resolved.set(base, new Promise((resolve) => {
+            let i = 0;
+            const probe = new Image();
+            probe.onload = () => resolve(`${base}.${EXTS[i]}`);
+            probe.onerror = () => { i += 1; if (i < EXTS.length) probe.src = `${base}.${EXTS[i]}`; else resolve(null); };
+            probe.src = `${base}.${EXTS[i]}`;
+          }));
+        }
+        return resolved.get(base);
+      }
+      async function show(img, base, altSuffix) {
+        img.classList.remove("ready");
+        img.dataset.base = base;
+        const url = await resolveImage(base);
+        if (img.dataset.base !== base) return; // người dùng đã bấm sang ảnh khác
+        const visual = img.closest(".visual");
+        visual.querySelector(".missing")?.remove();
+        if (!url) {
+          img.removeAttribute("src");
+          visual.insertAdjacentHTML("beforeend", `<div class="missing">Chưa tìm thấy ảnh<br><code>${base}.*</code></div>`);
+          return;
+        }
+        img.onload = () => img.classList.add("ready");
+        img.src = url;
+        if (img.complete && img.naturalWidth) img.classList.add("ready");
+        if (altSuffix) img.alt = `${img.closest(".card").querySelector("h2").textContent} – ${altSuffix}`;
+      }
+      for (const card of document.querySelectorAll(".card")) {
+        const img = card.querySelector(".visual img");
+        show(img, img.dataset.base);
+        // Tải trước các góc nhìn/màu khác để chuyển ảnh tức thì.
+        card.querySelectorAll("[data-view]").forEach((btn) => resolveImage(btn.dataset.view));
+        card.querySelector(".views").addEventListener("click", (event) => {
+          const btn = event.target.closest("[data-view]");
+          if (!btn) return;
+          card.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          show(img, btn.dataset.view, btn.dataset.alt);
+          if (btn.dataset.colorIndex !== undefined) {
+            card.dataset.color = btn.dataset.colorIndex;
+            const name = card.querySelector(".color-name");
+            if (name) name.textContent = btn.textContent.trim();
+            // Báo cho SafeFit (nếu đã cài) biết màu đang chọn trên thẻ.
+            card.dispatchEvent(new CustomEvent("safefit:color", { bubbles: true, detail: { index: Number(btn.dataset.colorIndex) } }));
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

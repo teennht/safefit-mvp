@@ -2,14 +2,68 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SafeFit</title><link rel="stylesheet" href="popup.css"></head>
 <body><main class="app">
   <header class="header"><div class="logo-mark">S</div><div><h1>SafeFit</h1><p>Chọn size vừa vặn với bạn</p></div></header>
-  <div class="privacy"><span class="lock">●</span><span><strong>Bảo mật cục bộ</strong><br>Dữ liệu chỉ lưu trên trình duyệt, không gửi lên server. Bạn có thể xóa bất cứ lúc nào.</span></div>
-  <section id="setup-view"><div class="section-heading"><h2 id="form-heading">Tạo hồ sơ</h2><span class="step">HỒ SƠ CÁ NHÂN</span></div><p class="intro">Nhập những thông số bạn có để SafeFit gợi ý size phù hợp.</p>
-    <form id="profile-form"><label>Tên hồ sơ <span>không bắt buộc</span><input name="name" type="text" maxlength="40" placeholder="Ví dụ: Của tôi, Đi làm"></label><label>Giới tính<select name="gender"><option value="female" selected>Nữ</option><option value="male">Nam</option></select></label>
-      <div class="row"><label>Chiều cao <span>cm</span><input name="height" type="number" min="100" max="230" placeholder="165"></label><label>Cân nặng <span>kg</span><input name="weight" type="number" min="30" max="250" step="0.1" placeholder="58"></label></div>
-      <fieldset><legend>Số đo 3 vòng <small>(cm, không bắt buộc)</small></legend><div class="row three"><label>Ngực<input name="chest" type="number" min="40" max="180" placeholder="86"></label><label>Eo<input name="waist" type="number" min="40" max="180" placeholder="68"></label><label>Mông<input name="hip" type="number" min="40" max="200" placeholder="94"></label></div></fieldset>
-      <div class="or"><span>HOẶC</span></div><label class="quick-label" for="usualSize">Size áo bạn thường mặc vừa nhất</label><select name="usualSize" id="usualSize"><option value="">Chọn size (không bắt buộc)</option><option value="S">S</option><option value="M">M</option><option value="L">L</option><option value="XL">XL</option></select>
-      <p class="form-error" id="form-error" role="alert"></p><button class="primary" type="submit">Lưu hồ sơ</button><button class="secondary" id="cancel-edit" type="button">Hủy sửa</button>
-    </form></section>
-  <section id="profile-view" hidden><div class="section-heading"><h2>Hồ sơ đang chọn</h2><span class="ready">● ĐÃ LƯU</span></div><p class="intro">Chọn hồ sơ để đổi số đo tư vấn trên cửa hàng.</p><div id="profile-summary" class="profile-summary"></div><div id="history-list" class="history-list" aria-label="Lịch sử hồ sơ"></div><button class="primary add-profile" type="button">Thêm hồ sơ mới</button><button class="danger" id="delete-button" type="button">Xóa tất cả hồ sơ</button></section>
-  <footer>Chỉ lưu trên thiết bị này · SafeFit</footer>
+
+  <section id="setup-view">
+    <div class="section-heading"><h2 id="form-heading">Tạo hồ sơ</h2><span class="hint">Nhập thông số bạn có</span></div>
+    <form id="profile-form">
+      <div class="row">
+        <label>Tên hồ sơ<input name="name" type="text" maxlength="40" placeholder="Của tôi"></label>
+        <label>Giới tính<select name="gender"><option value="female" selected>Nữ</option><option value="male">Nam</option></select></label>
+      </div>
+      <div class="row">
+        <label>Chiều cao <span>cm</span><input name="height" type="number" min="100" max="230" placeholder="165"></label>
+        <label>Cân nặng <span>kg</span><input name="weight" type="number" min="30" max="250" step="0.1" placeholder="58"></label>
+      </div>
+      <fieldset><legend><span>Số đo 3 vòng <small>cm · không bắt buộc</small></span><button type="button" class="guide-open" aria-haspopup="dialog" aria-controls="measure-guide">? Hướng dẫn đo</button></legend>
+        <div class="row three">
+          <label>Ngực<input name="chest" type="number" min="40" max="180" placeholder="86"></label>
+          <label>Eo<input name="waist" type="number" min="40" max="180" placeholder="68"></label>
+          <label>Mông<input name="hip" type="number" min="40" max="200" placeholder="94"></label>
+        </div>
+      </fieldset>
+      <details class="extra" id="extra-measures">
+        <summary>Số đo mở rộng <small>để trống sẽ được ước tính</small></summary>
+        <div class="row three">
+          <label>Hông<input name="highHip" type="number" min="40" max="200" step="0.5" placeholder="≈ 88"></label>
+          <label>Vai<input name="shoulder" type="number" min="25" max="70" step="0.5" placeholder="≈ 37"></label>
+          <label>Bắp tay<input name="bicep" type="number" min="15" max="60" step="0.5" placeholder="≈ 27"></label>
+        </div>
+        <div class="row three">
+          <label>Dài tay<input name="armLength" type="number" min="35" max="90" step="0.5" placeholder="≈ 55"></label>
+          <label>Đùi<input name="thigh" type="number" min="30" max="100" step="0.5" placeholder="≈ 54"></label>
+          <label>Dài chân<input name="legLength" type="number" min="60" max="140" step="0.5" placeholder="≈ 94"></label>
+        </div>
+      </details>
+      <label class="quick-label">Hoặc size áo thường mặc vừa nhất
+        <select name="usualSize" id="usualSize"><option value="">Không chọn</option><option value="XS">XS</option><option value="S">S</option><option value="M">M</option><option value="L">L</option><option value="XL">XL</option><option value="XXL">XXL</option></select>
+      </label>
+      <p class="form-error" id="form-error" role="alert"></p>
+      <div class="form-actions"><button class="secondary" id="cancel-edit" type="button">Hủy</button><button class="primary" type="submit">Lưu hồ sơ</button></div>
+    </form>
+  </section>
+
+  <section id="profile-view" hidden>
+    <div class="section-heading"><h2>Hồ sơ của bạn</h2><span class="hint">Chọn để dùng trên cửa hàng</span></div>
+    <div id="history-list" class="profile-cards" role="list" aria-label="Danh sách hồ sơ"></div>
+    <button class="primary add-profile" type="button">＋ Thêm hồ sơ mới</button>
+    <button class="link-danger" id="delete-button" type="button">Xóa tất cả hồ sơ</button>
+  </section>
+
+  <aside id="measure-guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
+    <div class="guide-card">
+      <header><h3 id="guide-title">Hướng dẫn đo bằng thước dây</h3><button type="button" class="guide-close" aria-label="Đóng hướng dẫn">×</button></header>
+      <ul class="guide-list">
+        <li><b>Vai</b>Đo ngang phía sau lưng, từ đầu xương vai trái sang đầu xương vai phải.</li>
+        <li><b>Ngực</b>Đo vòng qua phần đầy nhất của ngực, thước dây nằm ngang.</li>
+        <li><b>Eo</b>Đo vòng qua chỗ nhỏ nhất của eo (trên rốn khoảng 2–3 cm), thở bình thường.</li>
+        <li><b>Hông &amp; Mông</b>Hông: vòng ngang qua điểm nở nhất của xương chậu. Mông: vòng qua phần đầy nhất của vòng 3.</li>
+        <li><b>Bắp tay &amp; Dài tay</b>Bắp tay: vòng quanh chỗ to nhất. Dài tay: từ đỉnh xương vai, dọc cánh tay hơi gập nhẹ, tới mắt cá cổ tay.</li>
+        <li><b>Đùi &amp; Dài chân</b>Đùi: vòng chỗ to nhất của đùi trên (dưới nếp bẹn ~3–5 cm). Dài chân: từ ngang hông dọc mặt ngoài chân xuống tới mắt cá chân.</li>
+      </ul>
+      <p class="guide-tip"><b>Mẹo đo chuẩn:</b> mặc đồ mỏng ôm sát, đứng thẳng tự nhiên, đặt thước vừa khít và không siết..</p>
+      <button type="button" class="primary guide-done">Đã hiểu</button>
+    </div>
+  </aside>
+
+  <footer><span class="dot">●</span> Bảo mật cục bộ · Dữ liệu chỉ lưu trên trình duyệt này</footer>
 </main><script src="popup.js"></script></body></html>
