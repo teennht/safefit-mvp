@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeFit: Ướm thử đồ và Chọn size vừa vặn</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <!-- Thanh điều hướng phong cách tối giản viền mảnh -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <button type="button" class="brand" data-go-tab="home" aria-label="Về trang chủ SafeFit">
+        <span class="brand-star" aria-hidden="true">✦</span>
+        <span class="brand-mark">SafeFit</span>
+      </button>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Điều hướng SafeFit">
+        <button type="button" class="tab active" role="tab" data-tab="home" aria-selected="true">Trang chủ</button>
+        <button type="button" class="tab" role="tab" data-tab="tryon" aria-selected="false">Ướm thử đồ</button>
+        <button type="button" class="tab" role="tab" data-tab="profile" aria-selected="false">Hồ sơ của bạn</button>
+        <button type="button" class="tab" role="tab" data-tab="journal" aria-selected="false">Nhật ký <span class="badge" id="journal-count-badge">0</span></button>
+        <button type="button" class="tab" role="tab" data-tab="about" aria-selected="false">About us</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="text-action" id="header-google-btn">Đăng nhập</button>
+        <button type="button" class="pill-cta-black" id="header-start-btn" data-go-tab="tryon">Bắt đầu ngay ↗</button>
+        <div class="account-chip" id="header-account-chip" hidden>
+          <span class="acc-avatar" id="acc-avatar">U</span>
+          <div class="acc-info">
+            <strong id="acc-name">Người dùng</strong>
+            <small id="acc-email">user@gmail.com</small>
+          </div>
+          <button type="button" class="acc-out" id="header-signout-btn" title="Đăng xuất tài khoản">Thoát</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- =========================================================
+         TAB 0: LANDING PAGE (GIỮ LAYOUT CHUNG + STYLE ARTISTRY)
+         ========================================================= -->
+    <section class="panel" id="panel-home" data-panel="home">
+      <div class="lp-shell">
+        <div class="hero">
+          <div class="hero-left">
+            <h1>
+              <span class="asterisk-dot" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/></svg></span>
+              Người bạn đồng hành giúp bạn <em class="serif-italic">chọn size thời trang</em> chuẩn xác
+            </h1>
+            <p class="hero-desc">Chủ động chọn đúng kích cỡ ngay từ lần đặt đầu tiên với công cụ phân tích số đo từng vùng, ướm thử người mẫu 3D và Camera trực tiếp trên máy hoàn toàn riêng tư.</p>
+
+            <div class="hero-cta-row">
+              <button type="button" class="btn-black" data-go-tab="tryon">Bắt đầu ướm thử ↗</button>
+              <button type="button" class="btn-play" id="open-guide-btn">
+                <span class="play-circle" aria-hidden="true">▶</span>
+                <span>Xem hướng dẫn</span>
+              </button>
+            </div>
+
+            <div class="hero-divider"></div>
+
+            <!-- Cụm thẻ hashtag pastel xoay nhẹ đặc trưng -->
+            <div class="hero-tags">
+              <span class="tag-pink">#PhanTichSoDo</span>
+              <span class="tag-lavender">#NguoiMau3D</span>
+              <span class="tag-mint">#ThuQuaCamera</span>
+              <span class="tag-lime">#NhatKyDaShop</span>
+              <span class="tag-yellow">#ChatLieuVai</span>
+              <span class="tag-pink">#RiengTuTuyetDoi</span>
+            </div>
+          </div>
+
+          <!-- Cột phải: giữ 2 thẻ nổi trên vòng tròn đồng tâm + điểm nhấn hoa/huy hiệu pastel -->
+          <div class="hero-right" aria-hidden="true">
+            <div class="orbit orbit-1"></div>
+            <div class="orbit orbit-2"></div>
+
+            <!-- Huy hiệu tròn tím góc trên phải -->
+            <div class="round-stamp">
+              <span>✦</span>
+              <small>SAFEFIT</small>
+            </div>
+
+            <!-- Thẻ vàng bơ nhỏ nổi góc trên trái -->
+            <div class="float-butter-card">
+              <div class="butter-dots">
+                <i style="background:#9fe2b7"></i>
+                <i style="background:#ddd6fa"></i>
+                <i style="background:#fad5e9"></i>
+              </div>
+              <strong>96% độ vừa chuẩn</strong>
+              <small>Đối chiếu từng vùng</small>
+            </div>
+
+            <!-- Thẻ tím lavender phẳng phía trên phải -->
+            <div class="hero-card card-lavender">
+              <svg class="card-deco ribbon" viewBox="0 0 90 90" fill="none"><path d="M12 72C26 56 38 18 64 26C82 32 70 62 46 58C24 54 18 22 44 10" stroke="#eefcd9" stroke-width="11" stroke-linecap="round"/></svg>
+              <div class="hc-top"><span class="outline-chip">Hồ sơ số đo</span><span class="arrow-dot">↗</span></div>
+              <div class="hc-code">162 cm &nbsp; 86 / 68 / 94</div>
+              <div class="hc-foot">
+                <div><small>Gu mặc</small><b>Vừa vặn</b></div>
+                <div><small>Bảo vệ</small><b>Riêng tư</b></div>
+              </div>
+            </div>
+
+            <!-- Thẻ xanh mint phẳng phía dưới trái -->
+            <div class="hero-card card-mint">
+              <svg class="card-deco flower" viewBox="0 0 100 100" fill="none"><path d="M50 12C57 2 74 10 68 25C82 22 92 38 78 48C92 58 80 76 66 70C70 86 52 94 46 78C36 92 18 82 24 68C10 72 2 54 18 46C4 36 16 18 30 24C26 8 44 2 50 12Z" fill="#fbf3b2"/></svg>
+              <div class="hc-top"><span class="outline-chip">Gợi ý SafeFit</span><span class="arrow-dot">↗</span></div>
+              <div class="hc-code">Size M · <em class="serif-italic">Vừa vặn 96%</em></div>
+              <div class="hc-foot">
+                <div><small>Vai và Ngực</small><b>Vừa đẹp</b></div>
+                <div><small>Eo và Dài áo</small><b>Thoải mái</b></div>
+              </div>
+            </div>
+
+            <!-- Thẻ nhỏ xanh cốm góc dưới phải -->
+            <div class="float-mini-pill">
+              <span class="mini-ico">✓</span>
+              <div><small>Xử lý trên máy</small><b>Không lưu ảnh</b></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- THANH NỀN TẢNG HỖ TRỢ -->
+        <div class="partners-strip">
+          <div class="partners-title">Hỗ trợ mua sắm đa nền tảng</div>
+          <div class="partners-logos">
+            <span>Shopee</span>
+            <span>TikTok Shop</span>
+            <span>Local Brand</span>
+            <span>Chrome</span>
+            <span>Microsoft Edge</span>
+          </div>
+        </div>
+
+        <!-- FEATURES SECTION + 4 THẺ PASTEL PHẲNG ARTISTRY -->
+        <section class="features-section">
+          <div class="features-top-meta">
+            <span class="outline-pill-dark">Tính năng nổi bật</span>
+            <span class="meta-right">Mọi thứ bạn cần để chọn đồ chuẩn dáng.</span>
+          </div>
+
+          <h2 class="features-headline">
+            Hình dung <em class="serif-italic">phom dáng rõ ràng</em> và tự tin chọn đúng kích cỡ mỗi khi mua sắm trực tuyến ngay trên một nền tảng gọn nhẹ.
+          </h2>
+
+          <div class="feature-cards-4">
+            <!-- Card 1: Xanh Mint + Hoa vàng bơ -->
+            <article class="f-card fc-mint" data-go-tab="tryon">
+              <svg class="fc-shape s-bl" viewBox="0 0 110 110" fill="none" aria-hidden="true"><path d="M55 14C62 2 81 11 74 28C90 24 101 42 86 53C101 64 88 84 72 77C77 95 57 104 50 86C39 101 19 90 26 75C10 79 2 60 19 51C4 40 17 20 33 27C28 9 48 2 55 14Z" fill="#fbf3b2"/></svg>
+              <div class="fc-head">
+                <span class="outline-chip">Từng vùng cơ thể</span>
+                <span class="arrow-dot">↗</span>
+              </div>
+              <div class="fc-content">
+                <h3>Phân tích <em class="serif-italic">Số đo</em></h3>
+                <p>Đối chiếu vai, ngực, eo, mông, đùi theo bảng size và độ co giãn vải của từng cửa hàng.</p>
+              </div>
+            </article>
+
+            <!-- Card 2: Tím Lavender + Ruy băng xanh cốm -->
+            <article class="f-card fc-lavender" data-go-tab="tryon">
+              <svg class="fc-shape s-tr" viewBox="0 0 110 110" fill="none" aria-hidden="true"><path d="M16 90C34 70 46 22 78 30C100 36 86 72 56 68C28 64 20 26 52 12" stroke="#eefcd9" stroke-width="13" stroke-linecap="round"/></svg>
+              <div class="fc-head">
+                <span class="outline-chip">Xoay 360°</span>
+                <span class="arrow-dot">↗</span>
+              </div>
+              <div class="fc-content">
+                <h3>Người mẫu <em class="serif-italic">3D ẩn danh</em></h3>
+                <p>Dựng mô hình cơ thể đúng tỷ lệ của riêng bạn, bật xem vùng ôm rộng ngay trên trang phục.</p>
+              </div>
+            </article>
+
+            <!-- Card 3: Xanh Cốm + Hoa tím lavender -->
+            <article class="f-card fc-lime" data-go-tab="tryon">
+              <svg class="fc-shape s-bl" viewBox="0 0 110 110" fill="none" aria-hidden="true"><path d="M55 18L63 44L90 36L71 57L92 76L64 70L55 96L46 70L18 76L39 57L20 36L47 44L55 18Z" fill="#ddd6fa"/></svg>
+              <div class="fc-head">
+                <span class="outline-chip">Không lưu ảnh</span>
+                <span class="arrow-dot">↗</span>
+              </div>
+              <div class="fc-content">
+                <h3>Thử đồ <em class="serif-italic">Qua Camera</em></h3>
+                <p>Ướm thử trực tiếp ảnh quần áo lên dáng người ngay trên máy, tuyệt đối không gửi ảnh lên mạng.</p>
+              </div>
+            </article>
+
+            <!-- Card 4: Hồng Pastel + Trái tim/hoa mint -->
+            <article class="f-card fc-pink" data-go-tab="journal">
+              <svg class="fc-shape s-tr" viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M50 84C50 84 14 62 14 35C14 21 25 12 37 12C45 12 50 18 50 22C50 18 55 12 63 12C75 12 86 21 86 35C86 62 50 84 50 84Z" fill="#eafbd0"/></svg>
+              <div class="fc-head">
+                <span class="outline-chip">Đa cửa hàng</span>
+                <span class="arrow-dot">↗</span>
+              </div>
+              <div class="fc-content">
+                <h3>Nhật ký <em class="serif-italic">So sánh</em></h3>
+                <p>Lưu lại các món đồ yêu thích từ nhiều shop khác nhau và đặt cạnh nhau chọn món vừa nhất.</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- BANNER 3 BƯỚC PHONG CÁCH TÍM LAVENDER BO GÓC LỚN + HOA HỒNG & RUY BĂNG CỐM -->
+        <section class="steps-banner-wrap">
+          <div class="steps-banner-card">
+            <svg class="banner-deco b-tr" viewBox="0 0 120 120" fill="none" aria-hidden="true"><path d="M18 98C36 74 52 24 88 32C112 38 96 76 62 72C32 68 24 26 58 10" stroke="#eefcd9" stroke-width="14" stroke-linecap="round"/></svg>
+            <svg class="banner-deco b-bl" viewBox="0 0 110 110" fill="none" aria-hidden="true"><path d="M55 14L64 42L94 34L73 56L96 78L66 71L55 100L44 71L14 78L37 56L16 34L46 42L55 14Z" fill="#fad5e9"/></svg>
+
+            <div class="steps-grid">
+              <div class="dark-preview-card">
+                <div class="dp-top">
+                  <span class="dp-pill">✦ Gợi ý chuẩn dáng</span>
+                  <span class="dp-eye">3D / AR</span>
+                </div>
+                <div class="dp-label">Độ vừa vặn tối ưu cho bạn</div>
+                <div class="dp-big">Size M · <em class="serif-italic">96%</em></div>
+                <div class="dp-actions">
+                  <button type="button" class="dp-btn" data-go-tab="tryon">Người mẫu 3D</button>
+                  <button type="button" class="dp-btn" data-go-tab="tryon">Thử Camera</button>
+                  <button type="button" class="dp-plus" data-go-tab="tryon" aria-label="Bắt đầu ướm thử">＋</button>
+                </div>
+              </div>
+
+              <div class="steps-content">
+                <h2>Bắt đầu chọn size chuẩn trong <em class="serif-italic">3 bước đơn giản</em></h2>
+                <div class="step-items">
+                  <div class="step-row">
+                    <span class="step-ico s1">1</span>
+                    <div>
+                      <strong>Nhập số đo và đăng nhập Google</strong>
+                      <p>Lưu chiều cao, cân nặng, số đo 3 vòng và gu mặc của bạn một lần duy nhất để dùng xuyên suốt.</p>
+                    </div>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-ico s2">2</span>
+                    <div>
+                      <strong>Tải ảnh sản phẩm và thông số bảng size</strong>
+                      <p>Tự nhập món đồ bất kỳ ngay trên SafeFit hoặc kích hoạt tiện ích trực tiếp khi lướt mua sắm.</p>
+                    </div>
+                  </div>
+                  <div class="step-row">
+                    <span class="step-ico s3">3</span>
+                    <div>
+                      <strong>Xem 3D, thử Camera và lưu nhật ký</strong>
+                      <p>Kiểm tra độ vừa từng vùng, so sánh giữa nhiều cửa hàng và đặt mua tự tin ngay từ lần đầu.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="steps-cta-row">
+                  <button type="button" class="btn-black" data-go-tab="tryon">Bắt đầu ướm thử ngay ↗</button>
+                  <button type="button" class="btn-white-pill" id="lp-google-btn">Đăng nhập Google để lưu</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- FOOTER GỌN -->
+      <footer class="lp-footer">
+        <div class="lp-shell lp-footer-inner">
+          <div>
+            <div class="brand-inline"><span class="brand-star" aria-hidden="true">✦</span><strong class="brand-mark small">SafeFit</strong></div>
+            <p>Dự án khởi nghiệp Đổi mới Sáng tạo của Nhóm 3, Lớp 25CGD, Khoa Khoa học Liên ngành, Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM.</p>
+          </div>
+          <div class="lp-footer-links">
+            <button type="button" data-go-tab="tryon">Ướm thử đồ</button>
+            <button type="button" data-go-tab="profile">Hồ sơ của bạn</button>
+            <button type="button" data-go-tab="journal">Nhật ký</button>
+            <button type="button" data-go-tab="about">About us</button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- =========================================================
+         TAB 1: ƯỚM THỬ ĐỒ (TỰ NHẬP ẢNH + SIZE + 3D + CAMERA)
+         ========================================================= -->
+    <section class="panel app-container" id="panel-tryon" data-panel="tryon" hidden>
+      <div class="profile-bar">
+        <div class="bar-group">
+          <span class="bar-label">Hồ sơ:</span>
+          <select id="tryon-profile-select" aria-label="Chọn hồ sơ số đo"></select>
+          <span class="bar-meta" id="tryon-profile-summary"></span>
+        </div>
+        <div class="bar-group">
+          <label class="bar-pref">Gu mặc
+            <select id="tryon-pref-select">
+              <option value="slim">Ôm gọn</option>
+              <option value="regular" selected>Vừa vặn</option>
+              <option value="relaxed">Rộng rãi</option>
+            </select>
+          </label>
+          <button type="button" class="mini-btn" data-open-measure-guide>? Hướng dẫn đo</button>
+          <button type="button" class="mini-btn" id="toggle-quick-profile-btn">Nhập nhanh số đo</button>
+        </div>
+      </div>
+
+      <form id="quick-profile-form" class="quick-form" hidden>
+        <select name="gender" aria-label="Giới tính"><option value="female">Nữ</option><option value="male">Nam</option></select>
+        <input name="height" type="number" min="100" max="230" placeholder="Cao (cm)">
+        <input name="weight" type="number" min="30" max="250" step="0.1" placeholder="Nặng (kg)">
+        <input name="chest" type="number" min="40" max="180" placeholder="Ngực (cm)">
+        <input name="waist" type="number" min="40" max="180" placeholder="Eo (cm)">
+        <input name="hip" type="number" min="40" max="200" placeholder="Mông (cm)">
+        <button type="submit" class="btn primary">Lưu số đo</button>
+      </form>
+
+      <div class="studio-grid">
+        <div class="card">
+          <div class="section-head">
+            <h2>Thông tin món đồ</h2>
+            <span class="hint">Tải ảnh và điền bảng size để ướm thử ngay</span>
+          </div>
+
+          <div class="form">
+            <div class="row">
+              <label>Tên món đồ<input id="custom-name" type="text" maxlength="60" value="Áo Sơ Mi Dáng Rộng" placeholder="Ví dụ: Áo sơ mi trắng"></label>
+              <label>Loại trang phục
+                <select id="custom-category">
+                  <option value="shirt" selected>Áo sơ mi</option>
+                  <option value="polo">Áo polo</option>
+                  <option value="tee">Áo thun</option>
+                  <option value="dress">Đầm liền</option>
+                  <option value="pants">Quần dài</option>
+                  <option value="skirt">Chân váy</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="row single">
+              <label>Chất liệu vải
+                <select id="custom-fabric">
+                  <option value="none">Không co giãn (Denim, Linen, Lụa)</option>
+                  <option value="medium" selected>Co giãn nhẹ (Cotton, Twill)</option>
+                  <option value="high">Co giãn nhiều (Thun, Jersey, Len)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="row single">
+              <label>Màu trên người mẫu 3D
+                <div class="color-inline">
+                  <div class="swatches" id="custom-swatches">
+                    <button type="button" class="swatch active" data-hex="#c5bbf5" style="background:#c5bbf5" title="Tím lavender"></button>
+                    <button type="button" class="swatch" data-hex="#f5b6d8" style="background:#f5b6d8" title="Hồng pastel"></button>
+                    <button type="button" class="swatch" data-hex="#69cf8d" style="background:#69cf8d" title="Xanh mint"></button>
+                    <button type="button" class="swatch" data-hex="#dcf9b5" style="background:#dcf9b5" title="Xanh cốm"></button>
+                    <button type="button" class="swatch" data-hex="#f7eb82" style="background:#f7eb82" title="Vàng bơ"></button>
+                    <button type="button" class="swatch" data-hex="#f2ece4" style="background:#f2ece4" title="Trắng kem"></button>
+                    <button type="button" class="swatch" data-hex="#222326" style="background:#222326" title="Đen than"></button>
+                  </div>
+                  <label class="color-more-btn" title="Chọn màu khác">
+                    <input type="color" id="custom-color-input" class="color-dot-input" value="#c5bbf5">
+                    <span>Màu khác</span>
+                  </label>
+                </div>
+              </label>
+            </div>
+
+            <div class="upload-bar" id="custom-upload-zone">
+              <input type="file" id="custom-product-image" accept="image/*" hidden>
+              <div class="upload-empty" id="upload-empty-state">
+                <span class="upload-label-row"><svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span><b>Ảnh sản phẩm</b> <small>(dùng cho Camera thử đồ và Nhật ký)</small></span></span>
+                <button type="button" class="mini-btn" id="pick-product-img-btn">Chọn ảnh</button>
+              </div>
+              <div class="upload-preview" id="upload-preview-state" hidden>
+                <img id="custom-img-preview" alt="Ảnh sản phẩm">
+                <div class="upload-preview-info">
+                  <strong id="custom-img-name">Ảnh sản phẩm</strong>
+                  <small id="custom-img-note">Đã sẵn sàng thử trên Camera và 3D</small>
+                </div>
+                <div class="inline-btns">
+                  <button type="button" class="mini-btn" id="change-product-img-btn">Đổi</button>
+                  <button type="button" class="mini-btn del" id="remove-product-img-btn">Xóa</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-head-row">
+              <strong>Bảng size (cm)</strong>
+              <div class="inline-btns">
+                <button type="button" class="mini-btn" id="fill-sample-sizes-btn">Điền mẫu</button>
+                <button type="button" class="mini-btn" id="add-size-row-btn">＋ Size</button>
+              </div>
+            </div>
+
+            <div class="table-wrap size-input-wrap">
+              <table class="size-input-table" id="custom-size-table">
+                <thead id="custom-size-thead"></thead>
+                <tbody id="custom-size-tbody"></tbody>
+              </table>
+            </div>
+
+            <details class="more-options">
+              <summary>Tùy chọn thêm (tên shop, đo phẳng, dán bảng size hoặc mở ảnh bảng size)</summary>
+              <div class="more-options-body">
+                <label>Tên cửa hàng<input id="custom-shop" type="text" maxlength="40" placeholder="Ví dụ: Shopee hoặc Local Brand"></label>
+                <label class="flat-check">
+                  <input type="checkbox" id="custom-flat-mode">
+                  <span>Số đo vòng thân trong bảng là <b>đo phẳng 1 mặt</b> (tự nhân 2)</span>
+                </label>
+                <div class="inline-btns">
+                  <label class="mini-btn" style="display:inline-flex;align-items:center;cursor:pointer">
+                    Mở ảnh bảng size để nhìn nhập
+                    <input type="file" id="ref-chart-img-input" accept="image/*" hidden>
+                  </label>
+                </div>
+                <div id="ref-chart-preview" class="ref-chart-preview" hidden>
+                  <img id="ref-chart-img" alt="Ảnh bảng size tham chiếu">
+                </div>
+                <textarea id="paste-size-text" rows="3" placeholder="Hoặc dán nhanh bảng size vào đây:&#10;Size, Vai, Ngực, Eo, Dài&#10;S, 42, 96, 90, 62"></textarea>
+                <button type="button" class="mini-btn" id="apply-paste-btn">Tách bảng vào khung trên</button>
+              </div>
+            </details>
+
+            <p class="form-msg" id="custom-form-msg" role="status"></p>
+            <button type="button" class="btn-black full" id="run-tryon-btn">Phân tích và Ướm thử ngay ↗</button>
+          </div>
+        </div>
+
+        <div class="output-col">
+          <div class="card stage-card">
+            <div class="stage-top">
+              <div>
+                <h2 id="out-product-title">Áo Sơ Mi Dáng Rộng</h2>
+                <span class="hint" id="out-product-subtitle">Áo sơ mi · Kéo để xoay 360°</span>
+              </div>
+              <div class="mode-switch" role="tablist">
+                <button type="button" class="mode-btn active" role="tab" data-studio-mode="3d" aria-selected="true">Người mẫu 3D</button>
+                <button type="button" class="mode-btn" role="tab" data-studio-mode="ar" aria-selected="false">Thử qua Camera</button>
+              </div>
+            </div>
+
+            <div class="studio-stage" id="studio-stage">
+              <div class="stage-pill-left"><i></i><span id="studio-stage-badge">Size M</span></div>
+              <div class="stage-pill-right" id="studio-3d-controls">
+                <button type="button" class="stage-chip" id="studio-front-img-btn" aria-pressed="false" hidden>Áp ảnh lên 3D</button>
+                <button type="button" class="stage-chip" id="studio-heatmap-btn" aria-pressed="false">Vùng ôm rộng</button>
+                <div class="stage-gender-group">
+                  <button type="button" data-studio-gender="female" class="active">Nữ</button>
+                  <button type="button" data-studio-gender="male">Nam</button>
+                </div>
+              </div>
+
+              <div class="stage-layer" id="studio-3d-layer">
+                <canvas id="studio-three-canvas" class="studio-canvas" aria-label="Người mẫu 3D SafeFit"></canvas>
+                <div id="studio-3d-fallback" class="stage-notice" hidden></div>
+                <div id="studio-ref-thumb" class="stage-ref-thumb" hidden>
+                  <img id="studio-ref-thumb-img" alt="Ảnh sản phẩm của bạn">
+                </div>
+                <div id="studio-heat-legend" class="stage-heat-legend" hidden>
+                  <span><i style="background:#4f9e66"></i>Vừa</span>
+                  <span><i style="background:#e5b23c"></i>Hơi ôm</span>
+                  <span><i style="background:#4a8fd6"></i>Rộng</span>
+                  <span><i style="background:#db564b"></i>Hơi chật</span>
+                </div>
+              </div>
+
+              <div class="stage-layer" id="studio-ar-layer" hidden>
+                <video id="studio-ar-video" class="ar-video-hidden" playsinline muted></video>
+                <canvas id="studio-ar-canvas" class="studio-canvas" aria-label="Camera thử đồ ảo SafeFit"></canvas>
+                <div class="ar-hud-bar">
+                  <span id="studio-ar-status">Bấm “Bật Camera” để ướm thử trực tiếp, không lưu ảnh</span>
+                  <div class="ar-hud-btns">
+                    <button type="button" class="ar-btn ai-magic" id="studio-ai-tryon-btn" title="Chụp 1 ảnh từ Camera hoặc chọn ảnh của bạn để AI mặc thử chân thực"><svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/></svg><span>Thử đồ AI</span></button>
+                    <button type="button" class="ar-btn active" id="studio-ar-cutout" aria-pressed="true" title="Tự động tách nền ảnh sản phẩm">Tách nền</button>
+                    <button type="button" class="ar-btn" id="studio-ar-skeleton" aria-pressed="false" title="Hiển thị đường nhận diện dáng">Khung dáng</button>
+                    <button type="button" class="ar-btn" id="studio-ar-reset" title="Đưa trang phục về đúng giữa vai">Căn lại</button>
+                    <button type="button" class="ar-btn primary" id="studio-ar-start">Bật Camera</button>
+                    <button type="button" class="ar-btn" id="studio-ar-sim">Dáng mẫu</button>
+                    <button type="button" class="ar-btn danger" id="studio-ar-stop" hidden>Tắt</button>
+                  </div>
+                </div>
+                <div class="ar-hud-sliders">
+                  <label>Cỡ đồ <input type="range" id="studio-ar-scale" min="65" max="145" value="100"></label>
+                  <label>Độ rõ <input type="range" id="studio-ar-opacity" min="35" max="100" value="92"></label>
+                </div>
+              </div>
+            </div>
+
+            <div class="stage-toolbar" id="studio-3d-toolbar">
+              <div class="toolbar-row">
+                <label class="rot-control">Xoay <b id="studio-rot-val">0°</b>
+                  <input type="range" id="studio-rot-range" min="0" max="360" value="0">
+                </label>
+                <div class="angle-pills" role="group" aria-label="Góc nhìn nhanh">
+                  <button type="button" class="angle-btn active" data-studio-angle="0">Trước</button>
+                  <button type="button" class="angle-btn" data-studio-angle="42">Nghiêng</button>
+                  <button type="button" class="angle-btn" data-studio-angle="180">Sau</button>
+                </div>
+                <div class="zoom-pills" role="group" aria-label="Thu phóng mô hình 3D">
+                  <button type="button" class="zoom-btn" id="studio-zoom-out" title="Thu nhỏ mô hình" aria-label="Thu nhỏ">−</button>
+                  <button type="button" class="zoom-btn" id="studio-zoom-in" title="Phóng to mô hình" aria-label="Phóng to">＋</button>
+                </div>
+              </div>
+              <div class="toolbar-row secondary">
+                <span class="toolbar-label">Phối cùng</span>
+                <div class="outfit-pills">
+                  <button type="button" class="outfit-btn active" data-studio-outfit="pants">Quần đen</button>
+                  <button type="button" class="outfit-btn" data-studio-outfit="skirt">Chân váy</button>
+                  <button type="button" class="outfit-btn" data-studio-outfit="bag">＋ Túi</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card analysis-card">
+            <div class="analysis-top">
+              <div>
+                <div class="analysis-size-line">
+                  <strong id="out-selected-size">Size M</strong>
+                  <span class="score-badge" id="out-score-badge">Độ vừa 94%</span>
+                </div>
+                <div class="hint" id="out-best-note">Khuyên dùng Size M cho gu mặc vừa vặn</div>
+              </div>
+              <button type="button" class="btn primary" id="save-custom-journal-btn">★ Lưu nhật ký</button>
+            </div>
+
+            <div class="size-pills" id="out-size-pills" role="group" aria-label="Chọn size"></div>
+            <div id="out-fit-rows" class="fit-rows"></div>
+            <div class="fabric-note" id="out-fabric-tip"></div>
+            <p class="form-msg" id="out-save-msg" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: HỒ SƠ CỦA BẠN
+         ========================================================= -->
+    <section class="panel app-container" id="panel-profile" data-panel="profile" hidden>
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-head">
+            <h2>Hồ sơ số đo</h2>
+            <button type="button" class="btn primary" id="dash-new-profile">＋ Thêm hồ sơ</button>
+          </div>
+          <div id="dash-profile-list" class="profile-list"></div>
+          <div class="profile-sync-callout" id="profile-google-callout">
+            <span>Đăng nhập tài khoản Google để giữ hồ sơ và nhật ký an toàn trên nhiều thiết bị.</span>
+            <button type="button" class="mini-btn" id="profile-google-btn">Đăng nhập Google</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head wrap">
+            <div>
+              <h2 id="dash-form-title">Tạo hồ sơ mới</h2>
+              <span class="hint">Nhập thông số bạn có, phần thiếu sẽ tự ước tính</span>
+            </div>
+            <button type="button" class="mini-btn measure-guide-pill" data-open-measure-guide>? Hướng dẫn đo bằng thước dây</button>
+          </div>
+          <form id="dash-profile-form" class="form">
+            <div class="row">
+              <label>Tên hồ sơ<input name="name" type="text" maxlength="40" placeholder="Ví dụ: Của tôi"></label>
+              <label>Giới tính<select name="gender"><option value="female">Nữ</option><option value="male">Nam</option></select></label>
+            </div>
+            <div class="row">
+              <label>Chiều cao <span>cm</span><input name="height" type="number" min="100" max="230" placeholder="165"></label>
+              <label>Cân nặng <span>kg</span><input name="weight" type="number" min="30" max="250" step="0.1" placeholder="54"></label>
+            </div>
+            <div class="row">
+              <label>Gu mặc yêu thích
+                <select name="fitPreference">
+                  <option value="slim">Ôm gọn</option>
+                  <option value="regular" selected>Vừa vặn</option>
+                  <option value="relaxed">Rộng rãi</option>
+                </select>
+              </label>
+              <label>Size áo hay mặc
+                <select name="usualSize">
+                  <option value="">Không chọn</option>
+                  <option value="XS">XS</option><option value="S">S</option><option value="M">M</option>
+                  <option value="L">L</option><option value="XL">XL</option><option value="XXL">XXL</option>
+                </select>
+              </label>
+            </div>
+            <div class="row three">
+              <label>Ngực <span>cm</span><input name="chest" type="number" min="40" max="180" step="0.5" placeholder="86"></label>
+              <label>Eo <span>cm</span><input name="waist" type="number" min="40" max="180" step="0.5" placeholder="68"></label>
+              <label>Mông <span>cm</span><input name="hip" type="number" min="40" max="200" step="0.5" placeholder="94"></label>
+            </div>
+            <details class="more-options">
+              <summary>Số đo mở rộng (để trống hệ thống sẽ tự ước tính)</summary>
+              <div class="more-options-body">
+                <div class="row three">
+                  <label>Hông<input name="highHip" type="number" min="40" max="200" step="0.5" placeholder="88"></label>
+                  <label>Vai<input name="shoulder" type="number" min="25" max="70" step="0.5" placeholder="38"></label>
+                  <label>Bắp tay<input name="bicep" type="number" min="15" max="60" step="0.5" placeholder="27"></label>
+                </div>
+                <div class="row three">
+                  <label>Dài tay<input name="armLength" type="number" min="35" max="90" step="0.5" placeholder="55"></label>
+                  <label>Đùi<input name="thigh" type="number" min="30" max="100" step="0.5" placeholder="54"></label>
+                  <label>Dài chân<input name="legLength" type="number" min="60" max="140" step="0.5" placeholder="94"></label>
+                </div>
+              </div>
+            </details>
+            <p class="form-msg" id="dash-form-msg" role="status"></p>
+            <div class="form-actions">
+              <button type="button" class="btn secondary" id="dash-form-reset">Nhập lại</button>
+              <button type="submit" class="btn primary">Lưu hồ sơ</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: NHẬT KÝ THỬ ĐỒ
+         ========================================================= -->
+    <section class="panel app-container" id="panel-journal" data-panel="journal" hidden>
+      <div class="card">
+        <div class="section-head wrap">
+          <div>
+            <h2>Nhật ký thử đồ</h2>
+            <span class="hint">Chọn 2 đến 3 món để đặt cạnh nhau so sánh độ vừa</span>
+          </div>
+          <div class="journal-tools">
+            <input type="search" id="journal-search" placeholder="Tìm món đồ hoặc cửa hàng…">
+            <select id="journal-shop-filter"><option value="">Tất cả cửa hàng</option></select>
+            <button type="button" class="btn secondary" id="journal-clear-compare" hidden>Bỏ chọn</button>
+          </div>
+        </div>
+
+        <div id="compare-section" class="compare-box" hidden>
+          <h3>So sánh nhanh (<span id="compare-count">0</span>/3 sản phẩm)</h3>
+          <div class="table-wrap" id="compare-table-host"></div>
+        </div>
+
+        <div id="journal-list" class="journal-grid"></div>
+        <div id="journal-empty" class="empty-state" hidden>
+          <strong>Chưa có sản phẩm nào được lưu</strong>
+          <p>Bấm <b>“★ Lưu nhật ký”</b> ở mục Ướm thử đồ hoặc khi xem quần áo trên cửa hàng để lưu lại tại đây.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: ABOUT US
+         ========================================================= -->
+    <section class="panel app-container" id="panel-about" data-panel="about" hidden>
+      <div class="about-hero">
+        <span class="outline-chip">Dự án khởi nghiệp 2026</span>
+        <h2>Ướm thử <em class="serif-italic">chuẩn dáng</em> · Chọn size chuẩn xác · An tâm riêng tư</h2>
+        <p>SafeFit là trợ lý chọn size và ướm thử thời trang trực tuyến gọn nhẹ, kết hợp phân tích số đo từng vùng cơ thể với mô hình người mẫu 3D và Camera thử đồ xử lý trực tiếp ngay trên máy của bạn, giúp giảm rủi ro mua nhầm size, hạn chế đổi trả và bảo vệ quyền riêng tư hình ảnh.</p>
+      </div>
+
+      <div class="about-pillars">
+        <div class="card pillar p-mint">
+          <div class="pillar-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/></svg></div>
+          <h3>Chọn size rõ từng vùng</h3>
+          <p>Đối chiếu số đo cơ thể với bảng size của từng cửa hàng theo chất liệu vải và gu mặc, chỉ rõ chỗ nào vừa, ôm hay rộng.</p>
+        </div>
+        <div class="card pillar p-lavender">
+          <div class="pillar-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/></svg></div>
+          <h3>Trực quan 3D và Camera</h3>
+          <p>Xem trước phom dáng trên người mẫu 3D ẩn danh hoặc ướm thử trực tiếp qua Camera mà không chụp lưu hay tải ảnh cá nhân lên mạng.</p>
+        </div>
+        <div class="card pillar p-pink">
+          <div class="pillar-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>
+          <h3>Mua sắm bền vững</h3>
+          <p>Chọn đúng size ngay từ lần đầu giúp người mua tự tin hơn, cửa hàng giảm đơn hoàn và góp phần giảm rác thải vận chuyển.</p>
+        </div>
+      </div>
+
+      <div class="card team-card">
+        <div class="section-head wrap">
+          <div>
+            <h2>Đội ngũ thực hiện: <em class="serif-italic">Nhóm 3</em></h2>
+            <span class="hint">Lớp 25CGD · Khoa Khoa học Liên ngành · Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM</span>
+          </div>
+        </div>
+        <div class="team-grid">
+          <div class="member"><span>YM</span><div><strong>Nguyễn Ngọc Yến Minh</strong><small>MSSV: 25310018</small></div></div>
+          <div class="member"><span>LN</span><div><strong>Lượng Lê Na</strong><small>MSSV: 25310019</small></div></div>
+          <div class="member"><span>HT</span><div><strong>Nguyễn Ngọc Hương Thảo</strong><small>MSSV: 25310032</small></div></div>
+          <div class="member"><span>MT</span><div><strong>Lê Hà Mỹ Tiên</strong><small>MSSV: 25310041</small></div></div>
+          <div class="member"><span>HS</span><div><strong>Huỳnh Nguyễn Sheila</strong><small>MSSV: 25310063</small></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- HƯỚNG DẪN TRƯỚC KHI SỬ DỤNG -->
+  <div id="guide-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title" hidden>
+    <div class="modal-backdrop" data-close-guide></div>
+    <div class="modal-box guide-box-modal">
+      <div class="guide-brand-pill">✦ Chào mừng đến với SafeFit</div>
+      <h2 id="guide-modal-title">Chọn size chuẩn và <em class="serif-italic">ướm thử</em> trong 3 bước</h2>
+      <p class="guide-sub">Mọi hình ảnh và số đo của bạn được xử lý ngay trên thiết bị, không chụp lưu hay gửi ảnh cá nhân lên mạng.</p>
+
+      <div class="guide-steps">
+        <div class="guide-step">
+          <span class="step-num s1">1</span>
+          <div>
+            <strong>Nhập số đo một lần</strong>
+            <p>Điền nhanh chiều cao, cân nặng (và 3 vòng nếu có) cùng gu mặc yêu thích của bạn.</p>
+          </div>
+        </div>
+        <div class="guide-step">
+          <span class="step-num s2">2</span>
+          <div>
+            <strong>Thêm món đồ hoặc mở trên shop</strong>
+            <p>Tải ảnh sản phẩm và bảng size ngay tại đây, hoặc bật SafeFit khi đang lướt mua sắm.</p>
+          </div>
+        </div>
+        <div class="guide-step">
+          <span class="step-num s3">3</span>
+          <div>
+            <strong>Xem gợi ý size, 3D và Camera</strong>
+            <p>Kiểm tra độ vừa từng vùng, xoay người mẫu 3D, thử trực tiếp qua Camera và lưu nhật ký so sánh.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="guide-actions">
+        <button type="button" class="btn-black full" id="guide-start-btn">Bắt đầu sử dụng ngay ↗</button>
+        <button type="button" class="google-btn full" id="guide-google-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"/><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.3-.2-2H12v3.9h5.5c-.2 1.2-1 2.3-2.1 3l3.3 2.5c1.9-1.8 2.9-4.4 2.9-7.4z"/><path fill="#FBBC05" d="M6.4 14.3A5.9 5.9 0 0 1 6 12c0-.8.1-1.6.4-2.3L3 7.1A9.6 9.6 0 0 0 2.4 12c0 1.6.4 3.1 1 4.4l3-2.1z"/><path fill="#34A853" d="M12 21.6c2.6 0 4.8-.9 6.4-2.3l-3.3-2.5c-.9.6-2 1-3.1 1-2.5 0-4.7-1.7-5.5-4l-3.1 2.4C5 19.4 8.2 21.6 12 21.6z"/></svg>
+          <span>Đăng nhập Google để lưu dữ liệu</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI ĐĂNG NHẬP GOOGLE (BƯỚC 1: EMAIL & MẬT KHẨU → BƯỚC 2: TẠO TÀI KHOẢN) -->
+  <div id="google-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="google-modal-title" hidden>
+    <div class="modal-backdrop" data-close-google></div>
+    <div class="modal-box google-box-modal">
+      <button type="button" class="modal-x" data-close-google aria-label="Đóng">×</button>
+
+      <div id="google-step-login">
+        <div class="google-logo-row">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"/><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.3-.2-2H12v3.9h5.5c-.2 1.2-1 2.3-2.1 3l3.3 2.5c1.9-1.8 2.9-4.4 2.9-7.4z"/><path fill="#FBBC05" d="M6.4 14.3A5.9 5.9 0 0 1 6 12c0-.8.1-1.6.4-2.3L3 7.1A9.6 9.6 0 0 0 2.4 12c0 1.6.4 3.1 1 4.4l3-2.1z"/><path fill="#34A853" d="M12 21.6c2.6 0 4.8-.9 6.4-2.3l-3.3-2.5c-.9.6-2 1-3.1 1-2.5 0-4.7-1.7-5.5-4l-3.1 2.4C5 19.4 8.2 21.6 12 21.6z"/></svg>
+          <div>
+            <h2 id="google-modal-title">Đăng nhập bằng Google</h2>
+            <p class="hint">Nhập email và mật khẩu để lưu hồ sơ và nhật ký thử đồ.</p>
+          </div>
+        </div>
+
+        <form id="google-signin-form" class="form">
+          <label>Email Google
+            <input type="email" name="email" maxlength="80" placeholder="tenban@gmail.com" autocomplete="email" required>
+          </label>
+          <label style="margin-top:10px">Mật khẩu
+            <input type="password" name="password" minlength="6" maxlength="64" placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)" autocomplete="current-password" required>
+          </label>
+          <p class="form-msg" id="google-form-msg" role="status"></p>
+          <button type="submit" class="btn-black full" style="margin-top:10px">Đăng nhập ↗</button>
+        </form>
+        <p class="google-note">Nếu email chưa có tài khoản, bạn sẽ được chuyển sang bước tạo thông tin ngay sau đó.</p>
+      </div>
+
+      <div id="google-step-setup" hidden>
+        <div class="guide-brand-pill" style="margin-bottom:8px">Bước 2/2 · Hoàn tất tài khoản</div>
+        <div class="section-head wrap" style="margin-bottom:6px">
+          <h2 style="margin:0">Tạo thông tin <em class="serif-italic">tài khoản</em> của bạn</h2>
+          <button type="button" class="mini-btn measure-guide-pill" data-open-measure-guide>? Hướng dẫn đo</button>
+        </div>
+        <p class="hint" id="google-setup-email" style="margin:0 0 14px"></p>
+
+        <form id="google-setup-form" class="form">
+          <div class="row">
+            <label>Tên của bạn
+              <input type="text" name="name" maxlength="40" placeholder="Ví dụ: Yến Minh" required>
+            </label>
+            <label>Giới tính
+              <select name="gender"><option value="female">Nữ</option><option value="male">Nam</option></select>
+            </label>
+          </div>
+          <div class="row">
+            <label>Chiều cao <span>cm</span><input type="number" name="height" min="100" max="230" placeholder="162"></label>
+            <label>Cân nặng <span>kg</span><input type="number" name="weight" min="30" max="250" step="0.1" placeholder="52"></label>
+          </div>
+          <div class="row three">
+            <label>Ngực <span>cm</span><input type="number" name="chest" min="40" max="180" step="0.5" placeholder="86"></label>
+            <label>Eo <span>cm</span><input type="number" name="waist" min="40" max="180" step="0.5" placeholder="68"></label>
+            <label>Mông <span>cm</span><input type="number" name="hip" min="40" max="200" step="0.5" placeholder="94"></label>
+          </div>
+          <label>Gu mặc yêu thích
+            <select name="fitPreference">
+              <option value="slim">Ôm gọn</option>
+              <option value="regular" selected>Vừa vặn</option>
+              <option value="relaxed">Rộng rãi</option>
+            </select>
+          </label>
+          <p class="form-msg" id="google-setup-msg" role="status"></p>
+          <div class="form-actions" style="margin-top:12px">
+            <button type="button" class="btn secondary" id="google-setup-skip">Để sau</button>
+            <button type="submit" class="btn-black" style="flex:1">Hoàn tất và Lưu ↗</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI HƯỚNG DẪN ĐO BẰNG THƯỚC DÂY (GIỐNG TRONG EXTENSION) -->
+  <div id="measure-guide-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="measure-guide-title" hidden>
+    <div class="modal-backdrop" data-close-measure></div>
+    <div class="modal-box measure-modal-box">
+      <button type="button" class="modal-x" data-close-measure aria-label="Đóng hướng dẫn đo">×</button>
+      <div class="guide-brand-pill">Hướng dẫn tự đo tại nhà</div>
+      <h2 id="measure-guide-title">Hướng dẫn đo bằng <em class="serif-italic">thước dây</em></h2>
+      <ul class="measure-modal-list">
+        <li><b>Vai</b>Đo ngang phía sau lưng, từ đầu xương vai trái sang đầu xương vai phải.</li>
+        <li><b>Ngực</b>Đo vòng qua phần đầy nhất của ngực, thước dây nằm ngang.</li>
+        <li><b>Eo</b>Đo vòng qua chỗ nhỏ nhất của eo (trên rốn khoảng 2 đến 3 cm), thở bình thường.</li>
+        <li><b>Hông và Mông</b>Hông: vòng ngang qua điểm nở nhất của xương chậu. Mông: vòng qua phần đầy nhất của vòng 3.</li>
+        <li><b>Bắp tay và Dài tay</b>Bắp tay: vòng quanh chỗ to nhất. Dài tay: từ đỉnh xương vai, dọc cánh tay hơi gập nhẹ, tới mắt cá cổ tay.</li>
+        <li><b>Đùi và Dài chân</b>Đùi: vòng chỗ to nhất của đùi trên (dưới nếp bẹn khoảng 3 đến 5 cm). Dài chân: từ ngang hông dọc mặt ngoài chân xuống tới mắt cá chân.</li>
+      </ul>
+      <div class="measure-tip-banner" style="margin:12px 0 14px"><b>Mẹo đo chuẩn:</b> mặc đồ mỏng ôm sát, đứng thẳng tự nhiên, đặt thước vừa khít và không siết.</div>
+      <button type="button" class="btn-black full" data-close-measure>Đã hiểu</button>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI THỬ ĐỒ AI CHÂN THỰC (MIỄN PHÍ KHÔNG CẦN API KEY) -->
+  <div id="ai-tryon-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ai-tryon-title" hidden>
+    <div class="modal-backdrop" data-close-ai></div>
+    <div class="modal-box ai-modal-box">
+      <button type="button" class="modal-x" data-close-ai aria-label="Đóng">×</button>
+      <h2 id="ai-tryon-title">Thử đồ <em class="serif-italic">như ảnh thật</em></h2>
+
+      <div class="ai-source-row">
+        <button type="button" class="mini-btn" id="ai-snap-cam-btn">Chụp lại từ Camera</button>
+        <label class="mini-btn" style="display:inline-flex;align-items:center;cursor:pointer">
+          Hoặc tải ảnh của bạn
+          <input type="file" id="ai-person-file" accept="image/*" hidden>
+        </label>
+      </div>
+
+      <div class="ai-preview-stage" id="ai-preview-stage">
+        <div id="ai-preview-empty" class="ai-preview-empty">
+          <strong>Chưa có ảnh chụp của bạn</strong>
+          <p>Hãy bật Camera rồi bấm <b>Chụp lại từ Camera</b>, hoặc bấm <b>Hoặc tải ảnh của bạn</b> ở trên nhé.</p>
+        </div>
+        <img id="ai-preview-img" alt="Ảnh mặc thử AI" hidden>
+        <div id="ai-loading-overlay" class="ai-loading-overlay" hidden>
+          <div class="ai-spinner"></div>
+          <strong id="ai-loading-text">AI đang mặc thử trang phục lên ảnh của bạn…</strong>
+          <small>Chế độ miễn phí thường mất khoảng 15 đến 35 giây</small>
+        </div>
+        <div id="ai-compare-bar" class="ai-compare-bar" hidden>
+          <button type="button" class="ai-cmp-btn active" data-ai-view="result">Ảnh mặc thử AI</button>
+          <button type="button" class="ai-cmp-btn" data-ai-view="original">Ảnh gốc</button>
+        </div>
+      </div>
+
+      <p class="form-msg" id="ai-tryon-msg" role="status"></p>
+      <div class="ai-modal-actions">
+        <button type="button" class="btn-black" id="ai-generate-btn" style="flex:1"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/></svg><span>Tạo ảnh mặc thử AI ↗</span></button>
+        <a id="ai-download-btn" class="btn secondary" download="safefit-ai-tryon.png" hidden>Tải ảnh về</a>
+      </div>
+
+      <details class="more-options" style="margin-top:12px">
+        <summary>Tùy chọn nâng cao</summary>
+        <div class="more-options-body">
+          <div class="row">
+            <label>Chế độ AI
+              <select id="ai-provider-select">
+                <option value="free" selected>Miễn phí (không cần khóa)</option>
+                <option value="gemini">Google Gemini (khóa riêng)</option>
+                <option value="fashn">FASHN AI (khóa riêng)</option>
+              </select>
+            </label>
+            <label>Khóa riêng
+              <input type="password" id="ai-key-input" placeholder="Bỏ trống nếu dùng miễn phí…" autocomplete="off">
+            </label>
+          </div>
+          <div class="ai-key-foot">
+            <small>Chỉ gửi 1 ảnh chụp khi bạn chủ động bấm nút Tạo ảnh.</small>
+            <button type="button" class="mini-btn" id="ai-save-key-btn">Lưu tùy chọn</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <script src="libs/mediapipe/wasm/vision_wasm_internal.js"></script>
+  <script src="storage.js"></script>
+  <script src="fitEngine.js"></script>
+  <script src="aiTryon.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

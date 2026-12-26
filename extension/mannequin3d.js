@@ -236,21 +236,46 @@ function openRoll(points, r) {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 2, r, 6, false);
 }
 
-// ---------- Hiệu ứng vải trên GPU: sọc ngang (áo polo) và khoét nách (đầm sát nách) ----------
-// Tính theo tọa độ cục bộ của lưới nên sọc luôn nằm ngang và nét căng ở mọi độ phân giải lưới.
-function patchClothMaterial(material) {
+// ---------- Hiệu ứng vải trên GPU: sọc ngang, khoét nách, vân chất liệu vải, áp ảnh mặt trước & Bản đồ độ căng ----------
+const HEAT_COLORS = {
+  1: 0x4f9e66, // Vừa vặn (xanh lá)
+  2: 0xe5b23c, // Hơi ôm (vàng cam)
+  3: 0x4a8fd6, // Rộng (xanh dương)
+  4: 0xdb564b  // Chật (đỏ)
+};
+function heatColorOf(code) {
+  return HEAT_COLORS[code] || 0x4f9e66;
+}
+
+const EMPTY_TEX = (() => {
+  const data = new Uint8Array([0, 0, 0, 0]);
+  const t = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+  t.needsUpdate = true;
+  return t;
+})();
+
+function patchClothMaterial(material, cacheTag = "std") {
   const u = {
     sfStripe: { value: 0 }, sfPeriod: { value: 0.024 }, sfLineA: { value: new THREE.Color(0xa9c6e6) }, sfLineB: { value: new THREE.Color(0xf1f3f5) },
-    sfCut: { value: 0 }, sfCutY0: { value: 0 }, sfCutY1: { value: 0 }, sfCutX0: { value: 0 }, sfCutX1: { value: 0 }
+    sfCut: { value: 0 }, sfCutY0: { value: 0 }, sfCutY1: { value: 0 }, sfCutX0: { value: 0 }, sfCutX1: { value: 0 },
+    sfWeave: { value: 2 }, // 1: denim/linen chéo, 2: cotton mịn, 3: len gân dọc
+    sfFrontOn: { value: 0 }, sfFrontTex: { value: EMPTY_TEX }, sfFrontBox: { value: new THREE.Vector4(0.24, 0.9, 1.4, 0) },
+    sfHeat: { value: 0 }, sfHeatY: { value: new THREE.Vector4(0.85, 1.02, 1.18, 1.34) },
+    sfHeatC0: { value: new THREE.Color(0x4f9e66) }, sfHeatC1: { value: new THREE.Color(0x4f9e66) },
+    sfHeatC2: { value: new THREE.Color(0x4f9e66) }, sfHeatC3: { value: new THREE.Color(0x4f9e66) },
+    sfHeatC4: { value: new THREE.Color(0x4f9e66) }
   };
   material.userData.sf = u;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
-    shader.vertexShader = "varying vec3 vSfPos;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSfPos = transformed;");
+    shader.vertexShader = "varying vec3 vSfPos;\nvarying vec3 vSfNorm;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSfPos = transformed;\n  vSfNorm = normal;");
     shader.fragmentShader = [
       "varying vec3 vSfPos;",
-      "uniform float sfStripe, sfPeriod, sfCut, sfCutY0, sfCutY1, sfCutX0, sfCutX1;",
-      "uniform vec3 sfLineA, sfLineB;"
+      "varying vec3 vSfNorm;",
+      "uniform float sfStripe, sfPeriod, sfCut, sfCutY0, sfCutY1, sfCutX0, sfCutX1, sfHeat, sfWeave, sfFrontOn;",
+      "uniform sampler2D sfFrontTex;",
+      "uniform vec4 sfHeatY, sfFrontBox;",
+      "uniform vec3 sfLineA, sfLineB, sfHeatC0, sfHeatC1, sfHeatC2, sfHeatC3, sfHeatC4;"
     ].join("\n") + "\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
   if (sfCut > 0.5 && vSfPos.y > sfCutY0) {
     float tCut = clamp((vSfPos.y - sfCutY0) / max(sfCutY1 - sfCutY0, 1e-4), 0.0, 1.0);
@@ -262,10 +287,118 @@ function patchClothMaterial(material) {
     float b = smoothstep(0.15, 0.15 + w, f) * (1.0 - smoothstep(0.25 - w, 0.25, f));
     diffuseColor.rgb = mix(diffuseColor.rgb, sfLineA, a);
     diffuseColor.rgb = mix(diffuseColor.rgb, sfLineB, b);
+  }
+  // Vân chất liệu vải vi mô trực tiếp theo tọa độ 3D
+  float weaveMod = 0.0;
+  if (sfWeave > 2.5) {
+    // Len / thun gân dọc mềm
+    float rib = sin(atan(vSfPos.z, vSfPos.x) * 86.0);
+    weaveMod = rib * 0.042;
+  } else if (sfWeave > 1.5) {
+    // Cotton / piqué mịn
+    float wx = sin(vSfPos.x * 420.0 + vSfPos.z * 180.0);
+    float wy = sin(vSfPos.y * 420.0);
+    weaveMod = (wx * wy) * 0.018;
+  } else if (sfWeave > 0.5) {
+    // Denim / Linen dệt chéo
+    float diag = sin((vSfPos.x + vSfPos.y + vSfPos.z) * 340.0);
+    weaveMod = diag * 0.026;
+  }
+  diffuseColor.rgb = clamp(diffuseColor.rgb * (1.0 + weaveMod), 0.0, 1.0);
+  // Chiếu mượt ảnh sản phẩm người dùng tải lên vào mặt trước trang phục 3D
+  if (sfFrontOn > 0.5 && vSfPos.z > 0.015 && vSfNorm.z > 0.18) {
+    float u = (vSfPos.x / max(sfFrontBox.x, 0.05)) * 0.5 + 0.5;
+    float v = (vSfPos.y - sfFrontBox.y) / max(sfFrontBox.z - sfFrontBox.y, 0.05);
+    if (u > 0.02 && u < 0.98 && v > 0.02 && v < 0.98) {
+      vec4 tex = texture2D(sfFrontTex, vec2(u, v));
+      float sideFade = smoothstep(0.18, 0.58, vSfNorm.z);
+      float edgeFade = smoothstep(0.02, 0.1, u) * smoothstep(0.98, 0.9, u) * smoothstep(0.02, 0.08, v) * smoothstep(0.98, 0.92, v);
+      diffuseColor.rgb = mix(diffuseColor.rgb, tex.rgb, tex.a * sideFade * edgeFade * 0.92);
+    }
+  }
+  if (sfHeat > 0.5) {
+    float y = vSfPos.y;
+    vec3 hc = sfHeatC0;
+    hc = mix(hc, sfHeatC1, smoothstep(sfHeatY.x - 0.14, sfHeatY.x, y));
+    hc = mix(hc, sfHeatC2, smoothstep(sfHeatY.x, sfHeatY.y, y));
+    hc = mix(hc, sfHeatC3, smoothstep(sfHeatY.y, sfHeatY.z, y));
+    hc = mix(hc, sfHeatC4, smoothstep(sfHeatY.z, sfHeatY.w, y));
+    diffuseColor.rgb = mix(diffuseColor.rgb, hc, 0.86);
   }`);
   };
-  material.customProgramCacheKey = () => "safefit-cloth-v1";
+  material.customProgramCacheKey = () => `safefit-cloth-v3-${cacheTag}`;
   return material;
+}
+
+// Kiểu tóc khối tối giản phong cách manơcanh showroom (lộ gọn khuôn mặt sứ thanh lịch cho cả Nữ và Nam)
+function addSculptedHair(body, group, hairMat) {
+  const H = body.H;
+  const hs = body.male ? 1.04 : 1;
+  const headY = H - 0.064 * H * hs;
+  const headZ = 0.008 * H;
+  const rx = 0.0485 * H * hs;
+  const ry = 0.065 * H * hs;
+  const rz = 0.058 * H * hs;
+
+  const hairGroup = new THREE.Group();
+  // Chỏm tóc ôm đỉnh và gáy (góc mở < 82° + nghiêng ra sau để để lộ hoàn toàn vầng trán & khuôn mặt)
+  const capGeo = new THREE.SphereGeometry(1, 32, 24, 0, TAU, 0, body.male ? Math.PI * 0.43 : Math.PI * 0.48);
+  capGeo.scale(rx * 1.045, ry * 1.03, rz * 1.055);
+  const cap = new THREE.Mesh(capGeo, hairMat);
+  cap.position.set(0, headY + 0.006 * H, headZ - 0.008 * H);
+  cap.rotation.x = body.male ? -0.34 : -0.44;
+  cap.castShadow = true;
+  hairGroup.add(cap);
+
+  if (!body.male) {
+    // Dáng Nữ: khối tóc ôm gọn hai bên thái dương & gáy + búi tóc thấp thanh lịch sau gáy
+    const backGeo = new THREE.SphereGeometry(1, 26, 20);
+    backGeo.scale(rx * 0.99, ry * 0.84, rz * 0.86);
+    const back = new THREE.Mesh(backGeo, hairMat);
+    back.position.set(0, headY - 0.006 * H, headZ - rz * 0.34);
+    back.castShadow = true;
+    hairGroup.add(back);
+
+    const bunGeo = new THREE.SphereGeometry(0.029 * H, 22, 18);
+    bunGeo.scale(1.08, 0.92, 0.84);
+    const bun = new THREE.Mesh(bunGeo, hairMat);
+    bun.position.set(0, headY - 0.022 * H, headZ - rz * 1.06);
+    bun.castShadow = true;
+    hairGroup.add(bun);
+  } else {
+    // Dáng Nam: khối tóc gọn phía trên đỉnh và sau đầu, không che trán
+    const crownGeo = new THREE.SphereGeometry(1, 24, 16);
+    crownGeo.scale(rx * 0.95, ry * 0.36, rz * 0.78);
+    const crown = new THREE.Mesh(crownGeo, hairMat);
+    crown.position.set(0, headY + ry * 0.72, headZ - rz * 0.04);
+    crown.rotation.x = -0.18;
+    crown.castShadow = true;
+    hairGroup.add(crown);
+  }
+  group.add(hairGroup);
+}
+
+// Tạo bản đồ ánh sáng môi trường Studio mềm (PMREM) chạy 100% cục bộ không cần HDR bên ngoài
+function createStudioEnvironment(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0xf7f5f2);
+
+  const panel = (color, w, h, x, y, z, rx, ry) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    envScene.add(m);
+  };
+  // Đèn softbox chính ấm nhẹ + đèn phụ ánh lạnh pastel + đèn trần sáng
+  panel(0xfff9f0, 6, 5, 3.5, 3, 3.5, 0, -Math.PI / 4);
+  panel(0xf0eaff, 5, 5, -4, 2.2, 2.5, 0, Math.PI / 3);
+  panel(0xffffff, 8, 8, 0, 5.5, 0, Math.PI / 2, 0);
+  panel(0xeaf8f2, 6, 4, 0, 2, -4.5, 0, 0);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt;
 }
 
 // shape(t, a): độ lệch bán kính theo góc quanh ống (a = π/2 là phía trước) – dùng cho ly/nếp gấp ống quần.
@@ -760,18 +893,32 @@ function buildFigure(params, mats) {
     // Vải quần: ống elip theo chu vi eo/mông của size; chỗ nào người lớn hơn thì vải căng theo người.
     const circAt = monotone([hipY, waistY], [body.hipC * ph, body.waistC * pw]);
     const crotchY = Y.crotch, lowHipY = Y.lowHip;
-    // Quần ống suông (sản phẩm): ống gần như thẳng từ đùi xuống gấu, bề rộng theo cột "Đùi" của bảng size.
+    // Quần ống suông / ống rộng (sản phẩm): tách rõ 2 ống quần có khe hở giữa 2 chân (không dính thành chân váy!)
     const wide = isBottomProduct && style === "pants";
+    const isBarrel = wide && Number(g.thigh) > 64;
     let rT = wide
-      ? Math.max(Number(g.thigh) > 0 ? clamp(Number(g.thigh), 40, 110) / 100 / TAU : 0, body.thighR * 1.04) + 0.006
-      : body.thighR * ph + 0.006;
-    // Ống suông rơi thẳng từ hông: mép ngoài ống quần thẳng hàng với bề rộng hông của quần (không tạo gờ dưới mông).
-    if (wide) rT = Math.max(rT, (clothR(body.hipC * ph, 0, 0.74) - Math.abs(legSides[1].curve.getPoint(0).x)) + 0.004);
+      ? Math.max(Number(g.thigh) > 0 ? clamp(Number(g.thigh), 42, 92) / 100 / TAU : 0, body.thighR * 1.06) + 0.005
+      : body.thighR * ph + 0.005;
+    if (wide) rT = Math.min(rT, 0.112);
+    if (wide) rT = Math.max(rT, Math.min(0.108, (clothR(body.hipC * ph, 0, 0.74) - Math.abs(legSides[1].curve.getPoint(0).x)) + 0.002));
     const pantsLegR = wide
-      ? (t) => Math.max(body.legR(t) * 1.04 + 0.008, rT * lerp(1, 0.9, smoothstep(0, 1, t)))
+      ? (t) => {
+          const barrelBulge = isBarrel ? Math.sin(t * Math.PI) * 0.014 : 0;
+          return Math.max(body.legR(t) * 1.05 + 0.008, rT * lerp(1, isBarrel ? 0.84 : 0.88, smoothstep(0, 1, t)) + barrelBulge);
+        }
       : (t) => Math.max(body.legR(t) * 1.04 + 0.008, rT * (t < 0.45 ? lerp(1, 0.84, t / 0.45) : lerp(0.84, 0.8, (t - 0.45) / 0.55)));
-    // Ly ép phía trước ống quần (a = π/2 là phía trước).
-    const crease = wide ? (t, a) => 0.035 * gauss(angleDiff(a, Math.PI / 2), 0.2) * smoothstep(0, 0.25, t) : null;
+    // Tạo hình ống quần: ép nhẹ mặt trong ống quần hướng về trục giữa để 2 ống quần LUÔN tách bạch rõ nét!
+    const makeLegShape = (side) => (t, a) => {
+      const cosA = Math.cos(a);
+      // Mặt trong của ống chân (hướng về x = 0): side = +1 thì mặt trong ở cosA < 0; side = -1 thì mặt trong ở cosA > 0
+      const towardCenter = side > 0 ? Math.max(0, -cosA) : Math.max(0, cosA);
+      const legCenterX = Math.abs(legSides[1].curve.getPoint(t).x);
+      const curR = pantsLegR(t);
+      const maxInner = Math.max(body.legR(t) + 0.008, legCenterX - 0.008);
+      const innerClamp = curR > maxInner ? -((curR - maxInner) / Math.max(curR, 1e-4)) * Math.pow(towardCenter, 1.35) * smoothstep(0.05, 0.24, t) : 0;
+      const frontCrease = wide ? 0.03 * gauss(angleDiff(a, Math.PI / 2), 0.2) * smoothstep(0, 0.25, t) : 0;
+      return innerClamp + frontCrease;
+    };
     // Hai ly xếp mỗi bên phía trước, từ cạp tỏa xuống và mờ dần trên đùi.
     const pleat = (y, phi) => {
       if (!wide) return 0;
@@ -784,13 +931,11 @@ function buildFigure(params, mats) {
     // Bao của hai ống quần, kéo dài thẳng lên trên đáy quần: phần thân quần chuyển mượt từ mông xuống hai ống.
     pantsLegS = sampleLeg(legSides[1].curve, pantsLegR, tHem).filter((s) => s.y <= crotchY + 0.004 * H);
     pantsLegS.openTop = true;
-    const seatBottom = crotchY - 0.006 * H, seatBlendTop = lowHipY + 0.01 * H;
+    const seatBottom = crotchY - 0.004 * H, seatBlendTop = lowHipY + 0.01 * H;
     const pantsLegExt = Object.assign([...pantsLegS], { extendTop: seatBlendTop });
     const pantsRaw = (y, phi) => {
       if (y > topY || y < seatBottom) return 0;
       const legs = legHullR(pantsLegExt, y, phi, zc(y)) + 0.002 * smoothstep(seatBottom, seatBottom + 0.03, y);
-      // Phủ cả đỉnh đùi (chỗ chân trần nhô khỏi hông) để không lòi da ở hai bên hông.
-      // Khoảng hở lớn hơn chỗ nối hông–đùi một chút vì thân liền khối có phần bo mềm ở nếp này.
       const thighs = legHullR(bodyLegS, y, phi, zc(y)) + 0.0075;
       const fitted = Math.max(torsoR(y, phi, true) + 0.006, thighs);
       const cloth = Math.max(fitted, clothR(circAt(Math.max(y, hipY)), phi, 0.74));
@@ -800,11 +945,20 @@ function buildFigure(params, mats) {
     pantsUpperR = (y, phi) => (y > topY || y < seatBottom ? 0 : pantsTab(y, phi));
     const seatYs = [seatBottom - 0.003, ...range(seatBottom, topY, 80)];
     cloth(ringsToGeometry(polarRings(seatYs, (y, phi) => (y < seatBottom ? 0.001 : pantsUpperR(y, phi)), zc, wide ? 160 : 96)), mats.pants, GAP.bottom);
-    cloth(polarRoll(topY - 0.004, pantsUpperR, zc, 0.006, 96), mats.pants, GAP.bottom);
-    // Ống quần bắt đầu ngay dưới đáy quần (đầu ống giấu trong phần thân quần).
-    for (const { curve } of legSides) {
-      cloth(ringsToGeometry(tubeRings(curve, pantsLegR, { t0: tTop, t1: tHem, steps: 56, radial: wide ? 48 : 30, shape: crease })), mats.pants, GAP.bottom);
-      cloth(ringRoll(tubeRings(curve, (t) => pantsLegR(t) - 0.001, { t0: tHem, t1: tHem, steps: 1, radial: 48, shape: crease })[0], 0.0045), mats.pants, GAP.bottom);
+    cloth(polarRoll(topY - 0.004, pantsUpperR, zc, 0.0065, 96), mats.pants, GAP.bottom);
+    // Nút cạp quần trước cho dáng quần rõ nét hơn
+    if (wide) {
+      const btnGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.003, 16);
+      btnGeo.rotateX(Math.PI / 2);
+      const wbY = topY - 0.014;
+      const btn = add(btnGeo, mats.metal);
+      btn.position.set(0, wbY, zc(wbY) + pantsUpperR(wbY, Math.PI / 2) + 0.003);
+    }
+    // Hai ống quần độc lập bắt đầu ngay dưới đáy quần, tách rõ khe giữa 2 chân
+    for (const { side, curve } of legSides) {
+      const legShape = makeLegShape(side);
+      cloth(ringsToGeometry(tubeRings(curve, pantsLegR, { t0: tTop, t1: tHem, steps: 56, radial: wide ? 48 : 30, shape: legShape })), mats.pants, GAP.bottom);
+      cloth(ringRoll(tubeRings(curve, (t) => pantsLegR(t) - 0.001, { t0: tHem, t1: tHem, steps: 1, radial: 48, shape: legShape })[0], 0.0045), mats.pants, GAP.bottom);
     }
     bottomTopY = topY;
   } else if (bottom === "skirt") {
@@ -903,11 +1057,37 @@ function buildFigure(params, mats) {
   cloth(polarRoll(shirtHem + 1e-5, shirtR, zc, 0.0045), mats.top, GAP.top);
   if (topStyle !== "shirt" && topStyle !== "polo") cloth(polarRoll(shirtTop - 1e-5, shirtR, zc, 0.004, 96), mats.top, GAP.top);
 
-  // Hiệu ứng vải: sọc ngang cho polo; khoét nách cho đầm sát nách (vùng vai ngoài bị cắt bỏ trên GPU).
+  // Hiệu ứng vải: sọc ngang cho polo; khoét nách cho đầm sát nách; Fit Heatmap trên đúng phần sản phẩm.
+  const hm = params.heatmap || {};
+  const heatActive = !!hm.enabled;
+  const applyHeatUniforms = (mat, on) => {
+    const sf = mat?.userData?.sf;
+    if (!sf) return;
+    sf.sfHeat.value = on ? 1 : 0;
+    if (!on) return;
+    sf.sfHeatY.value.set(Y.hip, Y.waist, Y.bust, Y.shoulder);
+    sf.sfHeatC0.value.setHex(heatColorOf(hm.thigh));
+    sf.sfHeatC1.value.setHex(heatColorOf(hm.hip));
+    sf.sfHeatC2.value.setHex(heatColorOf(hm.waist));
+    sf.sfHeatC3.value.setHex(heatColorOf(hm.chest));
+    sf.sfHeatC4.value.setHex(heatColorOf(hm.shoulder));
+  };
+  applyHeatUniforms(mats.top, heatActive && !isBottomProduct);
+  applyHeatUniforms(mats.pants, heatActive && isBottomProduct && style === "pants");
+  applyHeatUniforms(mats.skirt, heatActive && isBottomProduct && style === "skirt");
+  if (heatActive && !isBottomProduct) mats.collar.color.setHex(heatColorOf(hm.shoulder));
+
+  const weaveCode = params.fabric === "high" ? 3 : params.fabric === "none" ? 1 : 2;
+  for (const m of [mats.top, mats.pants, mats.skirt]) {
+    if (m?.userData?.sf) m.userData.sf.sfWeave.value = weaveCode;
+  }
+
   const fx = mats.top.userData.sf;
   if (fx) {
-    fx.sfStripe.value = topStyle === "polo" ? 1 : 0;
+    fx.sfStripe.value = !heatActive && !params.frontImageActive && topStyle === "polo" ? 1 : 0;
     fx.sfCut.value = isDress ? 1 : 0;
+    fx.sfFrontOn.value = !heatActive && !isBottomProduct && params.frontImageActive ? 1 : 0;
+    fx.sfFrontBox.value.set(Math.max(body.chestA * 1.18, 0.19), shirtHem, Math.min(shirtTop, Y.shoulder + 0.01), 0);
     if (isDress) {
       fx.sfCutY0.value = armpitY - 0.03;
       fx.sfCutY1.value = lerp(shoulderY, trapY, 0.5);
@@ -1013,6 +1193,7 @@ function buildFigure(params, mats) {
   const skin = new THREE.Mesh(skinGeometry, mats.skin);
   skin.castShadow = true; skin.receiveShadow = true; skin.userData.cached = true;
   group.add(skin);
+  addSculptedHair(body, group, mats.hair);
 
   if (sleeveEnd > 0) for (const arm of arms) {
     cloth(ringsToGeometry(tubeRings(arm.curve, sleeveR, { t1: sleeveEnd, steps: sleeveLong ? 44 : 20, radial: 32, flat: 0.92, capStart: true })), mats.top, GAP.top);
@@ -1092,35 +1273,53 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 
-  // Ánh sáng studio nhẹ: trời/đất dịu + đèn chính đổ bóng + đèn phụ + đèn viền phía sau.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 1.35));
-  const key = new THREE.DirectionalLight(0xfff3e4, 2.3);
-  key.position.set(1.1, 4.6, 2.7);
-  key.target.position.set(0, 0.8, 0);
+  // Ánh sáng studio PBR mềm mịn (PMREM softbox + key/fill/rim dịu)
+  const studioEnv = createStudioEnvironment(renderer);
+  scene.environment = studioEnv.texture;
+  if ("environmentIntensity" in scene) scene.environmentIntensity = 0.55;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e2ec, 1.15));
+  const key = new THREE.DirectionalLight(0xfff7ee, 1.85);
+  key.position.set(1.2, 4.4, 2.9);
+  key.target.position.set(0, 0.85, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 1.8, bottom: -1.5, near: 0.5, far: 9 });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
-  key.shadow.radius = 4;
+  key.shadow.radius = 5;
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight(0xe3eeff, 0.75); fill.position.set(-2.6, 1.7, 1.6); scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffffff, 0.9); rim.position.set(-0.6, 2.6, -3); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xeae6ff, 0.85); fill.position.set(-2.6, 1.9, 1.8); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xfff4f8, 0.95); rim.position.set(-0.5, 2.5, -3.1); scene.add(rim);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.12 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+
+  // Bục đứng tròn phong cách showroom thời trang tối giản
+  const pedestalMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.55, metalness: 0.02 });
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.028, 64), pedestalMat);
+  pedestal.position.y = -0.014;
+  pedestal.receiveShadow = true;
+  scene.add(pedestal);
+  const pedestalRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.365, 0.0035, 12, 72),
+    new THREE.MeshStandardMaterial({ color: 0xddd6fa, roughness: 0.4 })
+  );
+  pedestalRing.rotation.x = Math.PI / 2;
+  pedestalRing.position.y = 0.0;
+  scene.add(pedestalRing);
 
   // Bóng tiếp xúc mềm ngay dưới chân.
   const blobCanvas = document.createElement("canvas");
   blobCanvas.width = blobCanvas.height = 128;
   const ctx = blobCanvas.getContext("2d");
   const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, "rgba(28,38,30,0.32)"); grad.addColorStop(0.55, "rgba(28,38,30,0.12)"); grad.addColorStop(1, "rgba(28,38,30,0)");
+  grad.addColorStop(0, "rgba(35,30,52,0.24)"); grad.addColorStop(0.55, "rgba(35,30,52,0.08)"); grad.addColorStop(1, "rgba(35,30,52,0)");
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
   const blobTexture = new THREE.CanvasTexture(blobCanvas);
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85), new THREE.MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false }));
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), new THREE.MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false }));
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.002;
   scene.add(blob);
 
@@ -1128,28 +1327,33 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
   scene.add(rig);
 
   const mats = {
-    skin: new THREE.MeshStandardMaterial({ color: 0xe8d6c5, roughness: 0.52, metalness: 0 }),
-    top: patchClothMaterial(new THREE.MeshStandardMaterial({ color: 0x4f9662, roughness: 0.84, side: THREE.DoubleSide })),
-    collar: new THREE.MeshStandardMaterial({ color: 0x4f9662, roughness: 0.8, side: THREE.DoubleSide }),
-    button: new THREE.MeshStandardMaterial({ color: 0xf3efe8, roughness: 0.35 }),
-    pants: new THREE.MeshStandardMaterial({ color: 0x2b3431, roughness: 0.8, side: THREE.DoubleSide }),
-    // Chân váy dùng vật liệu có "sheen" để giả mặt lụa bóng mềm khi là sản phẩm lụa.
-    skirt: new THREE.MeshPhysicalMaterial({ color: 0x8c5e64, roughness: 0.8, side: THREE.DoubleSide }),
-    bag: new THREE.MeshStandardMaterial({ color: 0xc49a63, roughness: 0.48 }),
-    strap: new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: 0.6 }),
-    metal: new THREE.MeshStandardMaterial({ color: 0xd9c38c, roughness: 0.3, metalness: 0.8 })
+    skin: new THREE.MeshPhysicalMaterial({ color: 0xf0e1d4, roughness: 0.46, metalness: 0, sheen: 0.18, sheenRoughness: 0.65, sheenColor: new THREE.Color(0xfff5ec) }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x524745, roughness: 0.6, metalness: 0.03 }),
+    top: patchClothMaterial(new THREE.MeshStandardMaterial({ color: 0x4f9662, roughness: 0.78, side: THREE.DoubleSide }), "top"),
+    collar: new THREE.MeshStandardMaterial({ color: 0x4f9662, roughness: 0.76, side: THREE.DoubleSide }),
+    button: new THREE.MeshStandardMaterial({ color: 0xf7f4ef, roughness: 0.32 }),
+    pants: patchClothMaterial(new THREE.MeshStandardMaterial({ color: 0x2b3431, roughness: 0.78, side: THREE.DoubleSide }), "pants"),
+    skirt: patchClothMaterial(new THREE.MeshPhysicalMaterial({ color: 0x8c5e64, roughness: 0.74, side: THREE.DoubleSide }), "skirt"),
+    bag: new THREE.MeshStandardMaterial({ color: 0xc49a63, roughness: 0.45 }),
+    strap: new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: 0.55 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0xd9c38c, roughness: 0.28, metalness: 0.82 })
   };
 
   let lastBuildMs = 0, figureH = 1.65, lastKey = "", params = null, frame = 0, dirty = false, disposed = false;
+  let zoomLevel = 1.0;
+  let frontTexture = null;
 
   function frameCamera() {
     const ref = Math.max(figureH + 0.14, 1.82);
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const distV = (ref * 0.56) / half;
     const distW = 0.55 / (half * Math.max(camera.aspect, 0.1));
-    const dist = Math.max(distV, distW) + 0.3;
-    const ty = ref * 0.5 - 0.05;
-    camera.position.set(0, ty + 0.12, dist);
+    const baseDist = Math.max(distV, distW) + 0.28;
+    const dist = baseDist / clamp(zoomLevel, 0.75, 1.75);
+    // Khi phóng to, nâng điểm nhìn nhẹ lên vùng ngực/eo để soi độ vừa rõ hơn
+    const zoomBias = clamp((zoomLevel - 1) * 0.18, 0, 0.16);
+    const ty = ref * (0.5 + zoomBias) - 0.05;
+    camera.position.set(0, ty + 0.1, dist);
     camera.lookAt(0, ty, 0);
   }
 
@@ -1217,6 +1421,25 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
       rig.rotation.y = THREE.MathUtils.degToRad(Number(degrees) || 0);
       requestRender();
     },
+    setZoom(level) {
+      zoomLevel = clamp(Number(level) || 1, 0.75, 1.75);
+      frameCamera();
+      requestRender();
+    },
+    setFrontImage(sourceCanvasOrImg) {
+      if (frontTexture) { frontTexture.dispose(); frontTexture = null; }
+      const sf = mats.top?.userData?.sf;
+      if (!sf) return;
+      if (sourceCanvasOrImg) {
+        frontTexture = new THREE.CanvasTexture(sourceCanvasOrImg);
+        frontTexture.colorSpace = THREE.SRGBColorSpace;
+        frontTexture.needsUpdate = true;
+        sf.sfFrontTex.value = frontTexture;
+      } else {
+        sf.sfFrontTex.value = EMPTY_TEX;
+      }
+      requestRender();
+    },
     resize,
     render: requestRender,
     stats: () => ({ buildMs: Math.round(lastBuildMs) }),
@@ -1229,6 +1452,9 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
       for (const entry of BODY_CACHE.values()) entry.mesh.dispose();
       BODY_CACHE.clear();
       Object.values(mats).forEach((m) => m.dispose());
+      pedestalMat.dispose();
+      studioEnv.dispose();
+      if (frontTexture) frontTexture.dispose();
       blobTexture.dispose();
       renderer.dispose();
     }

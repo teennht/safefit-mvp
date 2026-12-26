@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo SafeFit Widget: Tích hợp trực tiếp cho Local Brand</title>
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#1f2821;background:#f7f8f5}
+    *{box-sizing:border-box}
+    body{margin:0}
+    .top{background:#18251f;color:#fff;padding:12px max(24px,calc((100% - 1020px)/2));font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .top a{color:#fff;text-decoration:none}
+    .wrap{max-width:1020px;margin:0 auto;padding:28px 24px 60px}
+    .hero{background:#fff;border:1px solid #e4eae2;border-radius:16px;padding:22px;display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start}
+    .hero img{width:100%;border-radius:12px;background:#eceee9}
+    .hero h1{margin:0 0 6px;font-size:24px;color:#1d513a}
+    .hero p{margin:0 0 10px;color:#667166;font-size:13.5px}
+    .code-box{margin-top:22px;background:#1a241e;color:#d6eadb;border-radius:14px;padding:16px 18px;font:12.5px/1.6 ui-monospace,Consolas,monospace;overflow:auto}
+    .code-box h2{margin:0 0 8px;font:700 14px Inter,sans-serif;color:#8ee3a8}
+    @media(max-width:720px){.hero{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="top">
+    <span>Giải pháp B2B Local Brand &amp; Mobile Web (không yêu cầu cài Extension)</span>
+    <span>Demo đa sàn: <a href="index.html">CHẠM. STUDIO</a> · <a href="store2.html">NÉP LOCAL BRAND</a> · <a href="b2b-widget-demo.html" style="color:#a9e5bb;font-weight:700">Demo Widget B2B</a></span>
+  </div>
+  <main class="wrap">
+    <section class="hero">
+      <img src="assets/ao1_mattruoc.png" alt="Áo Sơ Mi Dáng Ngắn">
+      <div>
+        <small style="color:#587860;font-weight:700;letter-spacing:.8px">LOCAL BRAND PARTNER DEMO</small>
+        <h1>Áo Sơ Mi Oxford Dáng Ngắn</h1>
+        <p>Minh họa cách các cửa hàng thời trang nội địa tích hợp trực tiếp công cụ đối chiếu bảng size của SafeFit ngay trên trang sản phẩm (chạy tốt trên cả điện thoại di động lẫn máy tính, không cần khách cài tiện ích).</p>
+        <div style="font-size:20px;font-weight:800;color:#1d513a;margin-bottom:8px">489.000₫</div>
+
+        <!-- Local Brand chỉ cần gắn đúng 1 thẻ div + 1 thẻ script -->
+        <div data-safefit-product='{"name":"Áo Sơ Mi Oxford","fabric":"none","sizes":{"S":{"chest":112,"waist":108},"M":{"chest":116,"waist":112},"L":{"chest":120,"waist":116},"XL":{"chest":126,"waist":122}}}'></div>
+      </div>
+    </section>
+
+    <section class="code-box">
+      <h2>Mã nhúng 1 dòng cho Website Local Brand (Gói dịch vụ B2B)</h2>
+      <pre style="margin:0">&lt;div data-safefit-product='{"name":"Áo Sơ Mi","fabric":"none","sizes":{"S":{"chest":112,"waist":108},"M":{"chest":116,"waist":112}}}'&gt;&lt;/div&gt;
+&lt;script src="safefit-embed.js" defer&gt;&lt;/script&gt;</pre>
+    </section>
+  </main>
+  <script src="safefit-embed.js" defer></script>
+</body>
+</html>

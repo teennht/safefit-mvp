@@ -1,248 +1,366 @@
-#safefit-widget{all:initial;position:fixed;z-index:2147483647;right:20px;top:50%;transform:translateY(-50%);width:310px;max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;background:#fff;color:#202820;border:1px solid #e5eae3;border-radius:16px;box-shadow:0 14px 45px #15221826;font:13px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal;text-align:left}
+/* SafeFit In-page Floating Widget & Try-On Modal — Light Artistry Pastel Theme */
+
+#safefit-widget{all:initial;position:fixed;z-index:2147483647;top:auto;bottom:18px;right:18px;transform:none;width:284px;max-height:min(580px,calc(100vh - 36px));overflow:auto;box-sizing:border-box;background:#ffffff;color:#141414;border:1px solid #e5e3dc;border-radius:18px;box-shadow:0 14px 42px #14141422;font:12px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal;text-align:left;transition:box-shadow .2s}
 #safefit-widget *{box-sizing:border-box}
 #safefit-widget [hidden]{display:none!important}
-#safefit-widget .sf-head{height:63px;display:flex;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid #edf0eb}
-#safefit-widget .sf-brand{display:flex;align-items:center;gap:10px}
-#safefit-widget .sf-mark{width:34px;height:34px;border-radius:11px;background:#1d513a;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
-#safefit-widget .sf-brand strong{display:block;font-size:15px;color:#213328}
-#safefit-widget .sf-brand small{display:block;color:#899289;font-size:10px;margin-top:1px}
-#safefit-widget .sf-toggle{border:0;background:#f1f4f0;border-radius:8px;width:28px;height:28px;font:20px/1 sans-serif;color:#536452;cursor:pointer}
-#safefit-widget .sf-body{padding:15px}
-#safefit-widget .sf-product{font-size:11px;color:#8a9489;margin:0 0 9px}
-#safefit-widget .sf-recommend{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:11px;background:#edf4eb;color:#274a31}
-#safefit-widget .sf-recommend small{font-size:9px;letter-spacing:.8px;font-weight:750;color:#789078}
-#safefit-widget .sf-best-line{display:flex;align-items:baseline;gap:8px;margin-top:2px}
-#safefit-widget .sf-best-size{font-size:21px;letter-spacing:-.5px}
-#safefit-widget .sf-score{font-size:11px;font-weight:700;color:#428052}
-#safefit-widget .sf-suggestion{font-size:9px;color:#708371;margin-top:2px}
-#safefit-widget .sf-star{font-size:25px;color:#65a46e}
-#safefit-widget .sf-label{font-size:10px;font-weight:700;color:#6b766b;margin:14px 0 7px}
-#safefit-widget .sf-sizes{display:flex;gap:7px}
-#safefit-widget .sf-size{height:34px;min-width:44px;border:1px solid #e1e7df;background:#fff;border-radius:8px;color:#526052;font-family:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}
-#safefit-widget .sf-size.active{background:#1d513a;border-color:#1d513a;color:white;box-shadow:0 3px 8px #1d513a30}
-#safefit-widget .sf-map-heading{display:flex;align-items:center;justify-content:space-between;margin:17px 0 9px}
-#safefit-widget .sf-map-heading strong{font-size:12px}
-#safefit-widget .sf-map-heading span{font-size:8px;letter-spacing:.7px;color:#9aa299}
-#safefit-widget .sf-map-row{display:grid;grid-template-columns:66px 1fr 75px;align-items:center;gap:7px;margin:10px 0}
-#safefit-widget .sf-map-name{font-size:10px;color:#677267}
-#safefit-widget .sf-meter{height:7px;border-radius:9px;background:#eff2ee;overflow:hidden}
-#safefit-widget .sf-meter i{height:100%;display:block;border-radius:9px}
-#safefit-widget .sf-meter i.fit{background:#59a96e}
-#safefit-widget .sf-meter i.close{background:#e9b847}
-#safefit-widget .sf-meter i.poor{background:#de685e}
-#safefit-widget .sf-meter i.na{background:#c8cec7}
-#safefit-widget .sf-status{font-size:9px;text-align:right;white-space:nowrap}
-#safefit-widget .sf-status.fit{color:#448854}
-#safefit-widget .sf-status.close{color:#ae8021}
-#safefit-widget .sf-status.poor{color:#bd5249}
-#safefit-widget .sf-status.na{color:#939b92}
-#safefit-widget .sf-legend{display:flex;justify-content:space-between;gap:3px;border-top:1px solid #eff1ee;padding-top:10px;margin-top:12px;font-size:8px;color:#788178}
+#safefit-widget::-webkit-scrollbar{width:6px}
+#safefit-widget::-webkit-scrollbar-thumb{background:#dcdad2;border-radius:6px}
+
+#safefit-widget .sf-head{height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 12px;border-bottom:1px solid #efede7;position:sticky;top:0;z-index:2;background:#ffffff}
+#safefit-widget .sf-brand{display:flex;align-items:center;gap:8px;flex:none}
+#safefit-widget .sf-mark{width:28px;height:28px;border-radius:9px;background:#eafbd0;border:1.5px solid #141414;color:#141414;display:grid;place-items:center;font-weight:850;font-size:14px}
+#safefit-widget .sf-brand strong{display:block;font-size:13.5px;font-weight:800;color:#141414;letter-spacing:-.2px}
+#safefit-widget .sf-brand small{display:block;color:#72717a;font-size:10px;margin-top:1px}
+#safefit-widget .sf-pill-info{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;font-size:10.5px;font-weight:750;color:#141414}
+#safefit-widget .sf-pill-info[data-kind="muted"]{color:#7c631a;font-weight:650}
+#safefit-widget .sf-toggle{flex:none;border:1px solid #e2e0d8;background:#faf9f6;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font:16px/1 sans-serif;color:#141414;cursor:pointer;transition:background .15s,border-color .15s}
+#safefit-widget .sf-toggle:hover{background:#eafbd0;border-color:#141414}
+
+#safefit-widget .sf-body{padding:12px 13px}
+#safefit-widget .sf-history{padding:0 0 9px;border-bottom:1px solid #efede7;margin-bottom:10px}
+#safefit-widget .sf-history label{display:block;font-size:10px;font-weight:650;color:#52515a}
+#safefit-widget .sf-history select{display:block;width:100%;margin-top:4px;height:30px;border:1px solid #e0ded6;border-radius:9px;background:#fff;padding:0 8px;color:#141414;font:inherit;font-size:11px;outline:none}
+#safefit-widget .sf-history select:focus{border-color:#141414}
+#safefit-widget .sf-profile-actions{display:flex;justify-content:space-between;align-items:center;margin-top:5px}
+#safefit-widget .sf-profile-actions button{border:0;background:none;padding:2px 0;color:#5b50a8;font:inherit;font-size:10px;font-weight:650;cursor:pointer}
+#safefit-widget .sf-profile-actions button:hover{color:#141414;text-decoration:underline;text-underline-offset:2px}
+#safefit-widget .sf-profile-actions .sf-delete-profile{color:#b8453d}
+
+#safefit-widget .sf-product{font-size:11px;font-weight:600;color:#6c6b74;margin:0 0 8px;line-height:1.4}
+#safefit-widget .sf-recommend{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;border-radius:14px;background:#f4f1fe;border:1px solid #e2dcfb;color:#141414}
+#safefit-widget .sf-recommend small{font-size:9px;letter-spacing:.7px;font-weight:750;color:#5e53a8}
+#safefit-widget .sf-best-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:3px}
+#safefit-widget .sf-best-size{font-size:19px;font-weight:850;letter-spacing:-.4px;color:#141414}
+#safefit-widget .sf-score{font-size:10.5px;font-weight:800;color:#141414;background:#9fe2b7;padding:2px 8px;border-radius:999px}
+#safefit-widget .sf-suggestion{font-size:9.5px;color:#595766;margin-top:4px}
+#safefit-widget .sf-star{flex:none;width:30px;height:30px;border-radius:50%;background:#eafbd0;border:1px solid #141414;color:#141414;display:grid;place-items:center;font-size:15px}
+#safefit-widget .sf-recommend.incomplete{background:#fbf3b2;border-color:#ebe08b;color:#141414}
+#safefit-widget .sf-recommend.incomplete small{color:#755814}
+#safefit-widget .sf-recommend.incomplete .sf-star{background:#ffffff;color:#141414}
+#safefit-widget .sf-recommend.incomplete .sf-score{background:#ffffff;color:#755814}
+
+#safefit-widget .sf-context-row{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+#safefit-widget .sf-context-row label{font-size:9.5px;font-weight:700;color:#52515a;display:block}
+#safefit-widget .sf-context-row select{display:block;width:100%;height:28px;margin-top:3px;padding:0 6px;border:1px solid #e0ded6;border-radius:8px;background:#fff;color:#141414;font:inherit;font-size:10.5px;outline:none}
+#safefit-widget .sf-context-row select:focus{border-color:#141414}
+
+#safefit-widget .sf-label{font-size:10px;font-weight:700;color:#52515a;margin:11px 0 6px}
+#safefit-widget .sf-sizes{display:flex;flex-wrap:wrap;gap:6px}
+#safefit-widget .sf-size{height:30px;min-width:40px;padding:0 10px;border:1px solid #dddad2;background:#fff;border-radius:999px;color:#333;font-family:inherit;font-size:11.5px;font-weight:750;line-height:1;cursor:pointer;transition:background .12s,border-color .12s}
+#safefit-widget .sf-size:hover{border-color:#141414;background:#f7f5ff}
+#safefit-widget .sf-size.active{background:#141414;border-color:#141414;color:#ffffff}
+
+#safefit-widget .sf-action-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:7px;margin-top:11px}
+#safefit-widget .sf-tryon-open{width:100%;height:34px;margin-top:0;border:0;border-radius:999px;background:#141414;color:#ffffff;font-family:inherit;font-size:11px;font-weight:750;cursor:pointer;transition:opacity .15s}
+#safefit-widget .sf-tryon-open:hover{opacity:.86}
+#safefit-widget .sf-save-journal{height:34px;border:1.5px solid #141414;border-radius:999px;background:#9fe2b7;color:#141414;font-family:inherit;font-size:10.5px;font-weight:750;cursor:pointer;transition:background .15s}
+#safefit-widget .sf-save-journal:hover{background:#eafbd0}
+
+#safefit-widget .sf-sub-actions{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px}
+#safefit-widget .sf-link-btn{border:0;background:none;padding:2px 0;color:#141414;font:inherit;font-size:10px;font-weight:650;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+#safefit-widget .sf-link-btn:hover{color:#5d4eb8}
+#safefit-widget .sf-toast{margin-top:8px;padding:7px 9px;border-radius:10px;background:#eafbd0;border:1px solid #141414;color:#141414;font-size:10px;font-weight:700;text-align:center}
+
+#safefit-widget .sf-map-heading{display:flex;align-items:center;justify-content:space-between;margin:13px 0 6px}
+#safefit-widget .sf-map-heading strong{font-size:12px;color:#141414}
+#safefit-widget .sf-map-heading span{font-size:8.5px;letter-spacing:.6px;font-weight:700;color:#888692}
+#safefit-widget .sf-map-row{display:grid;grid-template-columns:60px 1fr auto;align-items:center;gap:8px;margin:7px 0}
+#safefit-widget .sf-map-name{font-size:10.5px;font-weight:600;color:#3c3b44}
+#safefit-widget .sf-map-name[title]{color:#746b4c}
+#safefit-widget .sf-meter{height:7px;border-radius:999px;background:#f2f1ec;overflow:hidden}
+#safefit-widget .sf-meter i{height:100%;display:block;border-radius:999px}
+#safefit-widget .sf-meter i.fit{background:#9fe2b7}
+#safefit-widget .sf-meter i.close{background:#f2d96b}
+#safefit-widget .sf-meter i.roomy{background:#c9bff7}
+#safefit-widget .sf-meter i.poor{background:#f29ec7}
+#safefit-widget .sf-meter i.na{background:#d4d2ca}
+#safefit-widget .sf-status{font-size:9.5px;font-weight:700;text-align:right;white-space:nowrap}
+#safefit-widget .sf-status.fit{color:#247a47}
+#safefit-widget .sf-status.close{color:#9a7114}
+#safefit-widget .sf-status.roomy{color:#5d4eb8}
+#safefit-widget .sf-status.poor{color:#c03e37}
+#safefit-widget .sf-status.na{color:#8a8994}
+
+#safefit-widget .sf-legend{display:flex;justify-content:space-between;gap:4px;border-top:1px solid #efede7;padding-top:9px;margin-top:11px;font-size:8.5px;color:#66656f}
 #safefit-widget .sf-legend span{display:flex;align-items:center;gap:4px}
 #safefit-widget .sf-dot{width:7px;height:7px;border-radius:50%}
-#safefit-widget .sf-dot.fit{background:#59a96e}
-#safefit-widget .sf-dot.close{background:#e9b847}
-#safefit-widget .sf-dot.poor{background:#de685e}
-#safefit-widget .sf-note{font-size:9px;color:#9ba29b;margin-top:11px}
-#safefit-widget .sf-foot{height:35px;border-top:1px solid #edf0eb;display:flex;align-items:center;justify-content:center;gap:6px;color:#819080;font-size:9px}
-#safefit-widget .sf-foot span{font-size:9px;color:#4a9a5b}
-#safefit-widget .sf-empty{text-align:center;padding:17px 0 12px}
-#safefit-widget .sf-empty-icon{margin:0 auto 9px;width:36px;height:36px;border-radius:12px;background:#edf4eb;color:#42744b;display:grid;place-items:center;font-size:20px}
-#safefit-widget .sf-empty strong{font-size:13px}
-#safefit-widget .sf-empty p{font-size:11px;color:#818b80;margin:5px 0 12px}
-#safefit-widget .sf-primary{width:100%;padding:10px 7px;border:0;border-radius:8px;background:#1d513a;color:#fff;font-size:11px;font-weight:700;cursor:pointer}
-#safefit-widget .sf-empty small{display:block;font-size:9px;color:#939c92;margin-top:8px}
-#safefit-widget.collapsed{width:180px;overflow:hidden}
-#safefit-widget.collapsed .sf-body,#safefit-widget.collapsed .sf-foot{display:none!important}
-@media(max-width:480px){#safefit-widget{right:8px;width:min(310px,calc(100vw - 16px));max-height:70vh;top:auto;bottom:10px;transform:none}}
+#safefit-widget .sf-dot.fit{background:#9fe2b7}
+#safefit-widget .sf-dot.close{background:#f2d96b}
+#safefit-widget .sf-dot.roomy{background:#c9bff7}
+#safefit-widget .sf-dot.poor{background:#f29ec7}
+#safefit-widget .sf-note{font-size:9px;color:#8c8a96;margin-top:8px}
 
-#safefit-widget .sf-tryon-open{width:100%;height:37px;margin-top:10px;border:1px solid #cbdccd;border-radius:9px;background:#fff;color:#28563a;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
-#safefit-widget .sf-tryon-open:hover{background:#eff6ed;border-color:#9bb99e}
-#safefit-tryon{all:initial;position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;color:#202820;font:13px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal}
-#safefit-tryon[hidden]{display:none!important}
+#safefit-widget .sf-foot{height:30px;border-top:1px solid #efede7;display:flex;align-items:center;justify-content:center;gap:5px;color:#7a7982;font-size:9px}
+#safefit-widget .sf-foot span{font-size:8.5px;color:#35a866}
+
+#safefit-widget .sf-empty{text-align:center;padding:12px 2px 6px}
+#safefit-widget .sf-empty-icon{margin:0 auto 9px;width:36px;height:36px;border-radius:12px;background:#ddd6fa;border:1.5px solid #141414;color:#141414;display:grid;place-items:center;font-size:17px;font-weight:800}
+#safefit-widget .sf-empty strong{font-size:13px;color:#141414}
+#safefit-widget .sf-empty p{font-size:11px;color:#66656e;margin:5px 0 12px}
+#safefit-widget .sf-primary{width:100%;padding:9px 12px;border:0;border-radius:999px;background:#141414;color:#fff;font:inherit;font-size:11px;font-weight:750;cursor:pointer}
+#safefit-widget .sf-primary:hover{opacity:.88}
+#safefit-widget .sf-empty small{display:block;font-size:9.5px;color:#8a8994;margin-top:8px}
+#safefit-widget .sf-insufficient{padding:12px 10px;border-radius:12px;background:#fbf3b2;border:1px solid #ebe08b;color:#141414;font-size:11.5px;text-align:center;line-height:1.55}
+#safefit-widget .sf-insufficient p{margin:4px 0 10px;color:#4a4116}
+
+#safefit-widget.collapsed{width:auto;min-width:0;max-width:260px;height:auto;border-radius:999px;overflow:hidden;cursor:pointer;border:1.5px solid #141414}
+#safefit-widget.collapsed .sf-head{height:42px;border-bottom:0;padding:0 7px 0 8px;background:#ffffff}
+#safefit-widget.collapsed .sf-body,#safefit-widget.collapsed .sf-foot{display:none!important}
+#safefit-widget.collapsed:hover{box-shadow:0 12px 34px #1414142e}
+#safefit-widget.sf-updated{box-shadow:0 0 0 3px #ddd6fa,0 10px 32px #14141424}
+@media(max-width:480px){#safefit-widget{right:10px;bottom:10px;width:min(284px,calc(100vw - 20px));max-height:70vh}}
+
+/* ---- Modal Phòng thử đồ ảo (3D & Camera AR) — Đồng bộ Artistry Pastel ---- */
+html.sf-modal-open{overflow:hidden!important}
+#safefit-tryon{all:initial;position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;color:#141414;font:13px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal}
+#safefit-tryon[hidden],#safefit-tryon [hidden]{display:none!important}
 #safefit-tryon *{box-sizing:border-box}
-#safefit-tryon .sf-modal-backdrop{position:absolute;inset:0;background:#111a15a8;backdrop-filter:blur(3px)}
-#safefit-tryon .sf-modal-card{position:relative;z-index:1;width:min(760px,calc(100vw - 32px));max-height:min(680px,calc(100vh - 32px));overflow:auto;padding:22px 24px 24px;border:1px solid #e5eae3;border-radius:19px;background:#fafbf8;box-shadow:0 28px 90px #0e1b1360;animation:sf-modal-in .18s ease-out}
+#safefit-tryon .sf-modal-backdrop{position:absolute;inset:0;background:#14141880;backdrop-filter:blur(4px)}
+#safefit-tryon .sf-modal-card{position:relative;z-index:1;width:min(880px,calc(100vw - 28px));max-height:min(740px,calc(100vh - 28px));overflow:auto;padding:20px 22px 22px;border:1px solid #e9e8e2;border-radius:24px;background:#ffffff;box-shadow:0 28px 90px #14141438;animation:sf-modal-in .18s ease-out}
 @keyframes sf-modal-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
-#safefit-tryon .sf-modal-head{display:flex;align-items:center;justify-content:space-between}
-#safefit-tryon .sf-modal-kicker{font-size:9px;font-weight:750;letter-spacing:1.2px;color:#719177}
-#safefit-tryon .sf-modal-head h2{font-size:22px;letter-spacing:-.5px;margin:3px 0 0;color:#213328}
-#safefit-tryon .sf-modal-close{width:34px;height:34px;border:0;border-radius:10px;background:#eef1ec;color:#687668;font-size:24px;line-height:1;cursor:pointer}
-#safefit-tryon .sf-modal-subtitle{font-size:11px;color:#828b81;margin:6px 0 16px}
-#safefit-tryon .sf-tryon-layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(250px,.9fr);gap:20px;align-items:stretch}
-#safefit-tryon .sf-mannequin-stage{position:relative;min-height:430px;display:grid;place-items:center;overflow:hidden;border:1px solid #e7ece5;border-radius:15px;background:radial-gradient(ellipse at 50% 45%,#fff 0,#f4f7f1 72%)}
-#safefit-tryon .sf-model-badge{position:absolute;top:13px;left:13px;z-index:2;display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #e5eae2;border-radius:20px;background:#ffffffd9;color:#687568;font-size:9px}
-#safefit-tryon .sf-model-badge i{width:7px;height:7px;border-radius:50%;background:#62aa70}
-#safefit-tryon .sf-skirt[hidden],#safefit-tryon .sf-pants[hidden],#safefit-tryon .sf-bag[hidden]{display:none}
-#safefit-tryon .sf-pants-seam{fill:none;stroke:#b3bcb4;stroke-width:1.5}
-#safefit-tryon.fit{--sf-fit-color:#4f9662}
-#safefit-tryon.close{--sf-fit-color:#d4a438}
-#safefit-tryon.poor{--sf-fit-color:#cf5b50}
-#safefit-tryon .sf-stage-caption{position:absolute;bottom:11px;color:#9aa299;font-size:9px}
-#safefit-tryon .sf-tryon-controls{padding:6px 3px}
-#safefit-tryon .sf-control-block{margin:0 0 19px}
-#safefit-tryon .sf-control-block>label,#safefit-tryon .sf-outfit-block>label{display:block;font-size:11px;font-weight:750;color:#475447;margin-bottom:8px}
-#safefit-tryon .sf-view-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border-radius:10px;background:#edf1eb}
-#safefit-tryon .sf-view-buttons button{height:31px;border:0;border-radius:7px;background:transparent;color:#718071;font-family:inherit;font-size:10px;font-weight:600;cursor:pointer}
-#safefit-tryon .sf-view-buttons button.active{background:#fff;color:#28563a;box-shadow:0 1px 4px #26352718}
-#safefit-tryon .sf-control-block>label strong{float:right;color:#28563a;font-size:14px}
-#safefit-tryon .sf-size-range{width:100%;height:6px;margin:9px 0 0;accent-color:#326b45;cursor:pointer}
-#safefit-tryon .sf-range-labels{display:flex;justify-content:space-between;margin-top:3px;color:#899389;font-size:9px}
-#safefit-tryon .sf-live-fit{display:flex;align-items:center;gap:8px;padding:10px 11px;border:1px solid #dce9db;border-radius:10px;background:#f0f6ee;color:#367047;font-size:11px;font-weight:700;margin-bottom:20px}
-#safefit-tryon .sf-live-fit i{width:9px;height:9px;border-radius:50%;background:var(--sf-fit-color,#4f9662)}
-#safefit-tryon.close .sf-live-fit{border-color:#f0e5c7;background:#fcf8eb;color:#92701e}
-#safefit-tryon.poor .sf-live-fit{border-color:#efd7d3;background:#fcf0ee;color:#ae4e45}
-#safefit-tryon .sf-outfit-options{display:flex;gap:7px;flex-wrap:wrap}
-#safefit-tryon .sf-outfit-option{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid #e2e7df;border-radius:8px;background:#fff;color:#667166;font-family:inherit;font-size:9px;font-weight:600;cursor:pointer}
-#safefit-tryon .sf-outfit-option.active{border-color:#8bb091;color:#315f3c;background:#f4f8f2}
-#safefit-tryon .sf-outfit-swatch{display:grid;place-items:center;width:17px;height:17px;border-radius:5px}
+
+#safefit-tryon .sf-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+#safefit-tryon .sf-modal-kicker{display:inline-block;padding:2px 9px;border-radius:999px;border:1px solid #141414;background:#eafbd0;font-size:9px;font-weight:800;letter-spacing:.7px;color:#141414}
+#safefit-tryon .sf-modal-head h2{font-size:21px;font-weight:850;letter-spacing:-.5px;margin:4px 0 0;color:#141414}
+#safefit-tryon .sf-modal-close{width:32px;height:32px;border:1px solid #e2e0d8;border-radius:50%;background:#ffffff;color:#444;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+#safefit-tryon .sf-modal-close:hover{background:#fad5e9;border-color:#141414;color:#141414}
+#safefit-tryon .sf-modal-subtitle{font-size:11px;color:#66656e;margin:6px 0 16px}
+
+#safefit-tryon .sf-mode-tabs{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:#f2f1ec}
+#safefit-tryon .sf-mode-tab{height:30px;padding:0 13px;border:0;border-radius:999px;background:transparent;color:#555;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+#safefit-tryon .sf-mode-tab.active{background:#141414;color:#ffffff}
+
+#safefit-tryon .sf-tryon-layout{display:grid;grid-template-columns:minmax(310px,.95fr) minmax(330px,1.05fr);gap:20px;align-items:start}
+#safefit-tryon .sf-mannequin-stage{position:sticky;top:0;height:500px;min-height:500px;display:grid;place-items:center;overflow:hidden;border:1px solid #eae8e0;border-radius:18px;background:radial-gradient(ellipse at 50% 42%,#ffffff 0,#f7f6fb 65%,#f2faee 100%);cursor:grab;user-select:none}
+#safefit-tryon[data-mode="ar"] .sf-stage-profile-name{display:none}
+#safefit-tryon .sf-mannequin-stage.dragging{cursor:grabbing}
+#safefit-tryon .sf-model-badge{position:absolute;top:12px;left:12px;z-index:6;display:inline-flex;align-items:center;gap:6px;max-width:130px;padding:5px 10px;border:1px solid #141414;border-radius:999px;background:#ffffff;color:#141414;font-size:10px;font-weight:750}
+#safefit-tryon .sf-model-badge span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#safefit-tryon .sf-model-badge i{flex:none;width:7px;height:7px;border-radius:50%;background:#9fe2b7}
+#safefit-tryon .sf-stage-top-right{position:absolute;top:12px;right:12px;z-index:6;display:flex;align-items:center;gap:5px}
+#safefit-tryon .sf-heatmap-toggle{height:29px;padding:0 10px;border:1px solid #d5d3cc;border-radius:999px;background:#ffffff;color:#141414;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+#safefit-tryon .sf-heatmap-toggle.active{background:#141414;border-color:#141414;color:#ffffff}
+#safefit-tryon .sf-gender-switch{display:inline-flex;align-items:center;gap:2px;padding:2px 3px;border:1px solid #d5d3cc;border-radius:999px;background:#ffffff;color:#666;font-size:10px}
+#safefit-tryon .sf-gender-switch span{padding:0 5px;font-weight:650}
+#safefit-tryon .sf-gender-switch button{height:23px;min-width:30px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:#555;font:inherit;font-weight:700;cursor:pointer}
+#safefit-tryon .sf-gender-switch button.active{background:#ddd6fa;color:#141414}
+#safefit-tryon .sf-stage-profile-name{position:absolute;top:48px;left:13px;z-index:4;max-width:calc(100% - 26px);overflow:hidden;color:#6e6c78;font-size:9.5px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+
+#safefit-tryon .sf-stage-3d-wrap,#safefit-tryon .sf-stage-ar-wrap{position:absolute;inset:0;display:grid;place-items:center}
+#safefit-tryon .sf-three-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#safefit-tryon .sf-heatmap-legend{position:absolute;bottom:32px;left:12px;right:12px;z-index:5;display:flex;justify-content:center;gap:10px;padding:5px 11px;border-radius:999px;background:#fffffff2;border:1px solid #e2e0d8;font-size:9.5px;color:#333;font-weight:650}
+#safefit-tryon .sf-heatmap-legend span{display:inline-flex;align-items:center;gap:4px}
+#safefit-tryon .sf-heatmap-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+#safefit-tryon .sf-stage-caption{position:absolute;bottom:10px;color:#888692;font-size:9.5px;font-weight:600}
+
+#safefit-tryon .sf-3d-notice{position:absolute;left:12px;right:12px;bottom:32px;z-index:5;padding:9px 11px;border:1px solid #ebe08b;border-radius:12px;background:#fbf3b2f2;color:#4f4110;font-size:10px;line-height:1.5;text-align:center}
+#safefit-tryon .sf-3d-notice[hidden]{display:none}
+#safefit-tryon .sf-3d-notice[data-kind="loading"]{border-color:#d6cef8;background:#f4f1fef5;color:#2b235a}
+
+/* Camera AR HUD */
+#safefit-tryon .sf-ar-video{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.001;pointer-events:none}
+#safefit-tryon .sf-ar-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;touch-action:none}
+#safefit-tryon .sf-ar-overlay-bar{position:absolute;left:10px;right:10px;bottom:50px;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:12px;background:#161619e6;color:#f5f5f7;font-size:10px}
+#safefit-tryon .sf-ar-btns{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+#safefit-tryon .sf-ar-btns button,#safefit-tryon .sf-ar-pick-img{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:26px;padding:0 10px;border:1px solid #ffffff38;border-radius:999px;background:#eafbd0;border-color:#eafbd0;color:#141414;font:inherit;font-size:10px;font-weight:750;cursor:pointer;white-space:nowrap}
+#safefit-tryon .sf-ar-btns .sf-ar-ai-open{background:#fbf3b2;border-color:#fbf3b2;color:#141414}
+#safefit-tryon .sf-ar-pick-img{background:#ffffff;border-color:#ffffff;color:#141414}
+#safefit-tryon .sf-ico{flex:none;display:block}
+#safefit-tryon .sf-ar-btns .sf-ar-sim,#safefit-tryon .sf-ar-btns .sf-ar-cutout,#safefit-tryon .sf-ar-btns .sf-ar-skeleton,#safefit-tryon .sf-ar-btns .sf-ar-reset{background:#ffffff1c;border-color:#ffffff38;color:#ffffff}
+#safefit-tryon .sf-ar-btns .sf-ar-cutout.active,#safefit-tryon .sf-ar-btns .sf-ar-skeleton.active{background:#ddd6fa;border-color:#ddd6fa;color:#141414}
+#safefit-tryon .sf-ar-btns .sf-ar-open-web{background:#9fe2b7;border-color:#9fe2b7;color:#141414}
+#safefit-tryon .sf-ar-btns .sf-ar-stop{background:#fad5e9;border-color:#fad5e9;color:#141414}
+#safefit-tryon .sf-ar-sliders{position:absolute;left:10px;right:10px;bottom:8px;z-index:6;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 10px;border-radius:10px;background:#fffffff2;border:1px solid #e2e0d8;font-size:9.5px;color:#333;font-weight:650}
+#safefit-tryon .sf-ar-sliders input{width:100%;margin:2px 0 0;accent-color:#141414}
+
+/* Cột điều khiển bên phải Modal */
+#safefit-tryon .sf-tryon-controls{display:flex;flex-direction:column;gap:14px;padding:2px 2px 0}
+#safefit-tryon .sf-tryon-controls>*{margin:0!important}
+#safefit-tryon .sf-control-block>label,#safefit-tryon .sf-outfit-block>label{display:block;font-size:11px;font-weight:750;color:#141414;margin-bottom:7px}
+#safefit-tryon .sf-control-block>label small{font-size:9.5px;font-weight:500;color:#7a7885}
+#safefit-tryon .sf-control-block>label strong{float:right;color:#141414;font-size:13.5px}
+
+#safefit-tryon .sf-garment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#safefit-tryon .sf-garment{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px 6px 6px;border:1px solid #e2e0d8;border-radius:12px;background:#fff;color:#333;font:inherit;font-size:10.5px;font-weight:650;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+#safefit-tryon .sf-garment:hover{border-color:#141414;background:#faf9f6}
+#safefit-tryon .sf-garment.active{border-color:#141414;background:#141414;color:#ffffff}
+#safefit-tryon .sf-garment-thumb{position:relative;display:block;flex:none;width:28px;height:36px;border-radius:7px;overflow:hidden;background:#ddd6fa;box-shadow:inset 0 0 0 1px #00000014}
+#safefit-tryon .sf-garment-thumb img{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;object-fit:cover;object-position:50% 55%;transform:scale(1.35);background:#f2f1ec}
+#safefit-tryon .sf-garment-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+#safefit-tryon .sf-garment-text b{display:block;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;font-size:10.5px;font-weight:700;line-height:1.25}
+#safefit-tryon .sf-garment-text small{font-size:9px;font-weight:500;color:#7a7982}
+#safefit-tryon .sf-garment.active .sf-garment-text small{color:#ddd6fa}
+
+#safefit-tryon .sf-color-options{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+#safefit-tryon .sf-color-options[hidden]{display:none}
+#safefit-tryon .sf-color-options>span{font-size:10px;font-weight:650;color:#66656e;margin-right:2px}
+#safefit-tryon .sf-color{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border:1px solid #e2e0d8;border-radius:999px;background:#fff;color:#444;font:inherit;font-size:10px;font-weight:650;cursor:pointer}
+#safefit-tryon .sf-color i{display:block;width:13px;height:13px;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1px #00000024}
+#safefit-tryon .sf-color.active{border-color:#141414;box-shadow:0 0 0 1px #141414;background:#f6f4fe;color:#141414}
+
+#safefit-tryon .sf-rot-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:5px}
+#safefit-tryon .sf-rot-head label{margin:0;font-size:11px;font-weight:750;color:#141414;display:inline-flex;align-items:center;gap:6px}
+#safefit-tryon .sf-rot-head strong{float:none;font-size:12px;color:#141414}
+#safefit-tryon .sf-rot-quick{display:inline-flex;align-items:center;gap:4px}
+#safefit-tryon .sf-angle-btn,#safefit-tryon .sf-zoom-btn{height:24px;padding:0 8px;border:1px solid #dddad2;border-radius:999px;background:#fff;color:#444;font:inherit;font-size:10px;font-weight:650;cursor:pointer;white-space:nowrap}
+#safefit-tryon .sf-zoom-btn{width:25px;padding:0;display:inline-grid;place-items:center;font-size:12px;font-weight:800}
+#safefit-tryon .sf-angle-btn.active{border-color:#141414;background:#ddd6fa;color:#141414}
+#safefit-tryon .sf-rotation,#safefit-tryon .sf-size-range{width:100%;height:6px;margin:7px 0 0;accent-color:#141414;cursor:pointer}
+#safefit-tryon .sf-rotation{cursor:ew-resize}
+#safefit-tryon .sf-range-labels{display:flex;justify-content:space-between;margin-top:4px;color:#82818c;font-size:9.5px}
+#safefit-tryon .sf-range-labels span.active{color:#141414;font-weight:800}
+
+#safefit-tryon .sf-size-head-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+#safefit-tryon .sf-size-head-row label{margin:0;font-size:11px;font-weight:750;color:#141414}
+#safefit-tryon .sf-mini-pill{border:1px solid #d5d3cc;border-radius:999px;background:#faf9f6;color:#141414;padding:3px 9px;font:inherit;font-size:9.5px;font-weight:700;cursor:pointer}
+#safefit-tryon .sf-mini-pill:hover{background:#ddd6fa;border-color:#141414}
+
+#safefit-tryon .sf-chart{width:100%;margin-top:9px;border-collapse:separate;border-spacing:0;font-size:10px;color:#4a4954;border:1px solid #e9e8e2;border-radius:11px;overflow:hidden;background:#fff}
+#safefit-tryon .sf-chart th,#safefit-tryon .sf-chart td{padding:5px 3px;text-align:center;font-weight:500}
+#safefit-tryon .sf-chart thead th{background:#f7f6f2;color:#52515a;font-size:9px;font-weight:750}
+#safefit-tryon .sf-chart tbody tr{cursor:pointer}
+#safefit-tryon .sf-chart tbody tr+tr>*{border-top:1px solid #f0efe9}
+#safefit-tryon .sf-chart tbody th{font-weight:800;color:#141414}
+#safefit-tryon .sf-chart tbody tr:hover{background:#faf9f6}
+#safefit-tryon .sf-chart tbody tr.active{background:#f2effe;color:#141414}
+#safefit-tryon .sf-chart tbody tr.active>*{font-weight:750}
+#safefit-tryon .sf-chart tbody tr:focus-visible{outline:2px solid #141414;outline-offset:-2px}
+
+#safefit-tryon .sf-chart-editor{padding:12px;border:1px solid #e1dcf8;border-radius:14px;background:#f9f8fe;display:grid;gap:8px}
+#safefit-tryon .sf-ce-head{display:flex;align-items:center;justify-content:space-between}
+#safefit-tryon .sf-ce-head strong{font-size:11.5px;color:#141414}
+#safefit-tryon .sf-ce-close{width:24px;height:24px;border:1px solid #dddad2;border-radius:50%;background:#fff;color:#444;font-size:15px;cursor:pointer;display:grid;place-items:center}
+#safefit-tryon .sf-ce-hint{margin:0;font-size:9.5px;color:#5a5866}
+#safefit-tryon .sf-ce-upload-row{display:flex;gap:6px;flex-wrap:wrap}
+#safefit-tryon .sf-ce-file-btn,#safefit-tryon .sf-ce-page-img{display:inline-flex;align-items:center;height:28px;padding:0 11px;border:1px solid #d5d3cc;border-radius:999px;background:#fff;color:#141414;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+#safefit-tryon .sf-ce-file-btn:hover,#safefit-tryon .sf-ce-page-img:hover{background:#eafbd0;border-color:#141414}
+#safefit-tryon .sf-ce-file-btn input{display:none}
+#safefit-tryon .sf-ce-preview{border:1px solid #e4e2da;border-radius:10px;background:#fff;padding:6px;display:grid;gap:4px}
+#safefit-tryon .sf-ce-img{width:100%;max-height:140px;object-fit:contain;border-radius:6px}
+#safefit-tryon .sf-ce-ocr-status{font-size:9.5px;color:#525060}
+#safefit-tryon .sf-ce-text-label{font-size:9.5px;font-weight:650;color:#333;display:grid;gap:4px}
+#safefit-tryon .sf-ce-textarea{width:100%;padding:7px;border:1px solid #e1dfd8;border-radius:9px;background:#fff;font:10.5px/1.4 ui-monospace,Consolas,monospace;color:#141414;resize:vertical}
+#safefit-tryon .sf-ce-apply{width:100%;height:32px;border:0;border-radius:999px;background:#141414;color:#fff;font:inherit;font-size:10.5px;font-weight:750;cursor:pointer}
+
+#safefit-tryon.fit{--sf-fit-color:#2d8f56}
+#safefit-tryon.close{--sf-fit-color:#c9961d}
+#safefit-tryon.roomy{--sf-fit-color:#6856cc}
+#safefit-tryon.poor{--sf-fit-color:#cc4b44}
+#safefit-tryon .sf-live-fit{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #c6e89b;border-radius:12px;background:#eafbd0;color:#141414;font-size:11px;font-weight:750}
+#safefit-tryon .sf-live-fit i{width:9px;height:9px;border-radius:50%;background:var(--sf-fit-color,#2d8f56)}
+#safefit-tryon.close .sf-live-fit,#safefit-tryon .sf-live-fit.incomplete{border-color:#ebe08b;background:#fbf3b2;color:#141414}
+#safefit-tryon.roomy .sf-live-fit{border-color:#c8bdf6;background:#ddd6fa;color:#141414}
+#safefit-tryon.poor .sf-live-fit{border-color:#f0b4d4;background:#fad5e9;color:#141414}
+#safefit-tryon .sf-fabric-hint{padding:8px 10px;border-radius:10px;background:#faf9f6;border:1px solid #eceae2;font-size:9.5px;color:#5a5964;line-height:1.45}
+
+#safefit-tryon .sf-score-incomplete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid #ebe08b;border-radius:12px;background:#fbf3b2;color:#141414;font-size:10px}
+#safefit-tryon .sf-score-incomplete[hidden]{display:none}
+#safefit-tryon .sf-score-incomplete button{border:0;background:none;padding:2px 0;color:#141414;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+
+#safefit-tryon .sf-differences{padding:11px 12px;border:1px solid #e9e8e2;border-radius:12px;background:#ffffff}
+#safefit-tryon .sf-differences>strong{display:block;margin-bottom:7px;font-size:10.5px;color:#141414}
+#safefit-tryon .sf-difference-list{display:grid;gap:5px}
+#safefit-tryon .sf-difference-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:10px}
+#safefit-tryon .sf-difference-list span{color:#66656f}
+#safefit-tryon .sf-difference-list strong{color:#141414;white-space:nowrap}
+#safefit-tryon .sf-difference-list strong.fit{color:#247a47}
+#safefit-tryon .sf-difference-list strong.close{color:#9a7114}
+#safefit-tryon .sf-difference-list strong.roomy{color:#5d4eb8}
+#safefit-tryon .sf-difference-list strong.poor{color:#c03e37}
+#safefit-tryon .sf-difference-list strong.unknown{color:#806321;font-size:9px;white-space:normal;text-align:right}
+#safefit-tryon .sf-difference-list strong small{display:inline;margin-left:4px;color:#8a8894;font-size:8.5px;font-weight:600}
+#safefit-tryon .sf-difference-list em{font-size:9px;font-style:normal;text-align:right;color:#8a7228}
+
+#safefit-tryon .sf-body-details{margin-top:8px;border-top:1px dashed #e6e4dc;padding-top:6px}
+#safefit-tryon .sf-body-details summary{cursor:pointer;font-size:9.5px;font-weight:650;color:#52515a;list-style:none}
+#safefit-tryon .sf-body-details summary::before{content:"▸ ";color:#7c72c4}
+#safefit-tryon .sf-body-details[open] summary::before{content:"▾ "}
+#safefit-tryon .sf-body-measures{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:6px}
+#safefit-tryon .sf-body-measures div{display:flex;justify-content:space-between;gap:6px;font-size:9.5px}
+#safefit-tryon .sf-body-measures span{color:#66656f}
+#safefit-tryon .sf-body-measures b{color:#141414;font-weight:650;white-space:nowrap}
+#safefit-tryon .sf-body-measures i{margin-left:3px;font-style:normal;font-weight:500;font-size:8.5px;color:#8a7228}
+
+#safefit-tryon .sf-outfit-options{display:flex;gap:6px;flex-wrap:wrap}
+#safefit-tryon .sf-outfit-option{display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 6px;border:1px solid #dddad2;border-radius:999px;background:#fff;color:#444;font-family:inherit;font-size:10px;font-weight:650;cursor:pointer}
+#safefit-tryon .sf-outfit-option.active{border-color:#141414;color:#141414;background:#eafbd0}
+#safefit-tryon .sf-outfit-option:disabled{opacity:.45;cursor:not-allowed}
+#safefit-tryon .sf-outfit-swatch{display:grid;place-items:center;width:16px;height:16px;border-radius:50%}
 #safefit-tryon .pants-swatch{background:#252c2b}
 #safefit-tryon .skirt-swatch{background:#9b6b70}
-#safefit-tryon .bag-swatch{border:1px solid #d0b382;background:#ead7b4;color:#937444}
-#safefit-tryon .sf-outfit-note{display:block;margin-top:8px;color:#9aa199;font-size:9px}
-#safefit-tryon .sf-tryon-privacy{margin-top:22px;padding-top:12px;border-top:1px solid #e8ece6;color:#869286;font-size:9px}
-#safefit-tryon .sf-differences{margin:2px 0 17px;padding:10px;border:1px solid #e7ece5;border-radius:10px;background:#fff}
-#safefit-tryon .sf-differences>strong{display:block;margin-bottom:6px;font-size:10px;color:#475447}
-#safefit-tryon .sf-difference-list{display:grid;gap:4px}
-#safefit-tryon .sf-difference-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:10px}
-#safefit-tryon .sf-difference-list span{color:#718071}
-#safefit-tryon .sf-difference-list strong{color:#28563a;white-space:nowrap}
-#safefit-tryon .sf-difference-list em{font-size:9px;font-style:normal;text-align:right;color:#9a7b32}
-#safefit-tryon .sf-differences>small{display:block;margin-top:7px;color:#929b91;font-size:9px}
-#safefit-tryon .sf-rotation{width:100%;height:6px;margin:9px 0 0;accent-color:#326b45;cursor:ew-resize}
-html.sf-modal-open{overflow:hidden!important}
-#safefit-widget .sf-history{padding:8px 0;border-bottom:1px solid #edf0eb;margin-bottom:10px}#safefit-widget .sf-history label{font-size:10px;color:#657165}#safefit-widget .sf-history select{display:block;width:100%;margin-top:4px;height:32px;border:1px solid #e1e7df;border-radius:7px;background:#fff;padding:0 8px;color:#29372c;font:11px inherit}#safefit-widget .sf-profile-actions{display:flex;justify-content:space-between;margin-top:5px}#safefit-widget .sf-profile-actions button{border:0;background:none;padding:3px 0;color:#748074;font:10px inherit;cursor:pointer}#safefit-widget .sf-profile-actions .sf-delete-profile{color:#a8443b}#safefit-widget .sf-insufficient{padding:14px 10px;border-radius:9px;background:#fff8e9;color:#806321;font-size:12px;text-align:center;line-height:1.6}
-#safefit-tryon .sf-waist-guide{fill:none;stroke:#ffffffa8;stroke-width:2;transform:scaleX(var(--sf-waist-width,1));transform-box:fill-box;transform-origin:center;transition:transform .22s ease}
-#safefit-tryon .sf-three-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#safefit-tryon .sf-score-incomplete{display:grid;gap:6px;margin:0 0 14px;padding:11px;border:1px solid #f0e5c7;border-radius:10px;background:#fcf8eb;color:#806321;font-size:10px}
-#safefit-tryon .sf-score-incomplete span{color:#897b5c;line-height:1.5}
-#safefit-tryon .sf-score-incomplete button{justify-self:start;border:0;background:none;padding:3px 0;color:#28563a;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
-#safefit-tryon .sf-insufficient{display:grid;gap:6px;padding:14px;border:1px solid #f0e5c7;border-radius:10px;background:#fcf8eb;color:#806321;font-size:12px;text-align:center;line-height:1.55}
-#safefit-tryon .sf-insufficient p{margin:0;color:#897b5c}
-#safefit-tryon .sf-insufficient .sf-primary{width:100%;padding:9px;border:0;border-radius:8px;background:#1d513a;color:white;font:inherit;font-weight:700;cursor:pointer}
-#safefit-widget .sf-recommend.incomplete{background:#fcf8eb;color:#806321}#safefit-widget .sf-recommend.incomplete .sf-star{color:#d1a23d}#safefit-widget .sf-recommend.incomplete .sf-score{color:#806321}#safefit-widget .sf-status.roomy{color:#ae8021}#safefit-widget .sf-meter i.roomy{background:#e9b847}#safefit-widget .sf-dot.roomy{background:#e9b847}
-#safefit-tryon .sf-live-fit.incomplete{border-color:#f0e5c7;background:#fcf8eb;color:#806321}#safefit-tryon .sf-live-fit.incomplete i{background:#d9ad48}#safefit-tryon .sf-difference-list strong.unknown{color:#806321;font-size:9px;white-space:normal;text-align:right}#safefit-tryon.roomy .sf-live-fit{border-color:#f0e5c7;background:#fcf8eb;color:#92701e}#safefit-tryon.roomy .sf-live-fit i{background:#e9b847}
-#safefit-widget .sf-recommend.incomplete{background:#fcf8eb;color:#806321}#safefit-widget .sf-recommend.incomplete .sf-star{color:#d1a23d}#safefit-widget .sf-recommend.incomplete .sf-score{color:#806321}
-#safefit-tryon .sf-css-mannequin{position:relative;width:236px;height:370px;transform-style:preserve-3d;transform:perspective(800px) rotateY(var(--sf-rotation,0deg));transform-origin:50% 50%;transition:transform .08s linear;touch-action:none;filter:drop-shadow(0 14px 10px #22302022)}
+#safefit-tryon .bag-swatch{border:1px solid #d0b382;background:#ead7b4;color:#937444;font-size:10px}
+#safefit-tryon .sf-outfit-note{display:block;margin-top:6px;color:#82818c;font-size:9px}
+
+#safefit-tryon .sf-modal-actions-bar{display:grid;grid-template-columns:1.2fr 1fr;gap:7px}
+#safefit-tryon .sf-modal-save-journal{height:34px;border:0;border-radius:999px;background:#141414;color:#ffffff;font:inherit;font-size:10.5px;font-weight:750;cursor:pointer}
+#safefit-tryon .sf-modal-save-journal:hover{opacity:.88}
+#safefit-tryon .sf-modal-open-journal{height:34px;border:1.5px solid #141414;border-radius:999px;background:#ffffff;color:#141414;font:inherit;font-size:10.5px;font-weight:750;cursor:pointer}
+#safefit-tryon .sf-modal-open-journal:hover{background:#eafbd0}
+#safefit-tryon .sf-tryon-privacy{padding-top:10px;border-top:1px solid #efede7;text-align:center;color:#8a8994;font-size:9px}
+
+/* Hộp thoại Thử đồ như ảnh thật trong Extension (đồng bộ Web SafeFit) */
+#safefit-tryon .sf-ai-overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px}
+#safefit-tryon .sf-ai-backdrop{position:absolute;inset:0;background:#14141888;backdrop-filter:blur(4px)}
+#safefit-tryon .sf-ai-box{position:relative;z-index:1;width:min(540px,calc(100vw - 32px));max-height:92vh;overflow:auto;background:#ffffff;border-radius:24px;padding:24px;box-shadow:0 24px 70px #14141440;color:#141414}
+#safefit-tryon .sf-ai-close{position:absolute;top:14px;right:14px;width:30px;height:30px;border:1px solid #e2e0d8;border-radius:50%;background:#fff;color:#444;font-size:19px;line-height:1;cursor:pointer;display:grid;place-items:center}
+#safefit-tryon .sf-ai-close:hover{background:#fad5e9;border-color:#141414;color:#141414}
+#safefit-tryon .sf-ai-box h3{margin:0 0 10px;font-size:20px;font-weight:800;letter-spacing:-.4px;color:#141414}
+#safefit-tryon .sf-serif-italic{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:500}
+#safefit-tryon .sf-ai-source-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+#safefit-tryon .sf-ai-mini-btn{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:4px 12px;border:1px solid #dcdad2;border-radius:999px;background:#fff;color:#141414;font:inherit;font-size:11.5px;font-weight:650;cursor:pointer;white-space:nowrap}
+#safefit-tryon .sf-ai-mini-btn:hover{background:#eafbd0;border-color:#141414}
+#safefit-tryon .sf-ai-stage{position:relative;min-height:280px;max-height:390px;border-radius:16px;overflow:hidden;border:1px solid #e6e4dc;background:#faf9f6;display:grid;place-items:center}
+#safefit-tryon .sf-ai-img{width:100%;max-height:390px;object-fit:contain;display:block;background:#141418}
+#safefit-tryon .sf-ai-empty{text-align:center;padding:28px 18px;color:#66656e;font-size:12px}
+#safefit-tryon .sf-ai-empty strong{display:block;color:#141414;font-size:14px;margin-bottom:4px}
+#safefit-tryon .sf-ai-loading{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:8px;padding:18px;text-align:center;background:#141418d4;color:#fff}
+#safefit-tryon .sf-ai-loading small{color:#ddd6fa;font-size:11px}
+#safefit-tryon .sf-ai-spinner{width:28px;height:28px;border:3px solid #ffffff35;border-top-color:#eafbd0;border-radius:50%;animation:sf-ai-spin .75s linear infinite}
+@keyframes sf-ai-spin{to{transform:rotate(360deg)}}
+#safefit-tryon .sf-ai-compare{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:3;display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:#141418dc;backdrop-filter:blur(4px)}
+#safefit-tryon .sf-ai-cmp{height:26px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:#e5e5ea;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+#safefit-tryon .sf-ai-cmp.active{background:#eafbd0;color:#141414}
+#safefit-tryon .sf-ai-msg{min-height:18px;margin:8px 0 0;font-size:11.5px;font-weight:650;color:#247a47}
+#safefit-tryon .sf-ai-msg.error{color:#c03e37}
+#safefit-tryon .sf-ai-actions{display:flex;align-items:center;gap:8px;margin-top:10px}
+#safefit-tryon .sf-ai-generate{flex:1;height:38px;border:0;border-radius:999px;background:#141414;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#safefit-tryon .sf-ai-generate:hover{opacity:.88}
+#safefit-tryon .sf-ai-generate:disabled{opacity:.5;cursor:not-allowed}
+#safefit-tryon .sf-ai-download{height:38px;padding:0 15px;border:1px solid #dcdad2;border-radius:999px;background:#fff;color:#141414;font:inherit;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+#safefit-tryon .sf-ai-download:hover{background:#eafbd0;border-color:#141414}
+#safefit-tryon .sf-ai-more{margin-top:12px;border:1px solid #eceae3;border-radius:14px;padding:10px 13px;background:#faf9f6}
+#safefit-tryon .sf-ai-more summary{cursor:pointer;font-size:12px;font-weight:700;color:#3c3b44}
+#safefit-tryon .sf-ai-more-body{display:grid;gap:10px;margin-top:10px}
+#safefit-tryon .sf-ai-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#safefit-tryon .sf-ai-more-grid label{display:block;font-size:11.5px;font-weight:700;color:#141414}
+#safefit-tryon .sf-ai-more-grid select,#safefit-tryon .sf-ai-more-grid input{width:100%;height:34px;margin-top:5px;padding:0 11px;border:1px solid #e1dfd8;border-radius:10px;background:#fff;color:#141414;font:inherit;font-size:12px;font-weight:600;outline:none;box-sizing:border-box}
+#safefit-tryon .sf-ai-more-grid input::placeholder{color:#8c8a96;font-weight:500}
+#safefit-tryon .sf-ai-more-grid select:focus,#safefit-tryon .sf-ai-more-grid input:focus{border-color:#141414;box-shadow:0 0 0 3px #c5bbf545}
+#safefit-tryon .sf-ai-more-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#safefit-tryon .sf-ai-more-foot small{font-size:11px;color:#5d5a6b;flex:1;min-width:180px}
+
+/* CSS 2D Fallback Mannequin (giữ nguyên khi trình duyệt không bật WebGL) */
+#safefit-tryon .sf-skirt[hidden],#safefit-tryon .sf-pants[hidden],#safefit-tryon .sf-bag[hidden]{display:none}
+#safefit-tryon .sf-css-mannequin{position:relative;width:236px;height:370px;transform-style:preserve-3d;transform:perspective(800px) rotateY(var(--sf-rotation,0deg));transform-origin:50% 50%;transition:transform .08s linear;touch-action:none;filter:drop-shadow(0 14px 10px #1414141e)}
 #safefit-tryon .sf-css-mannequin .sf-part{position:absolute;display:block;transform-style:preserve-3d;box-shadow:inset -8px -7px 12px #17201925,inset 5px 5px 11px #ffffff44,0 4px 8px #18211920;transition:width .22s ease,height .22s ease,transform .22s ease}
 #safefit-tryon .sf-head{left:80px;top:14px;width:76px;height:88px;border-radius:48% 48% 45% 45%;background:radial-gradient(ellipse at 35% 28%,#f0c6a8,#c58b6c 75%)}
 #safefit-tryon .sf-neck{left:100px;top:91px;width:36px;height:44px;border-radius:14px;background:linear-gradient(90deg,#bd896a,#e0ae8e 46%,#bd896a)}
-#safefit-tryon .sf-body-chest{left:55px;top:105px;width:126px;height:114px;border-radius:48% 48% 35% 35%;background:radial-gradient(ellipse at 35% 23%,#f0c6a8,#c58b6c 78%);transform:scaleX(var(--sf-chest-width,1))}
-#safefit-tryon .sf-body-waist{left:72px;top:195px;width:92px;height:83px;border-radius:35% 35% 48% 48%;background:radial-gradient(ellipse at 35% 20%,#edc0a0,#bf896b 80%);transform:scaleX(var(--sf-waist-width,1))}
-#safefit-tryon .sf-body-hips{left:53px;top:250px;width:130px;height:86px;border-radius:38% 38% 46% 46%;background:radial-gradient(ellipse at 35% 18%,#e5b393,#bc8466 80%);transform:scaleX(var(--sf-hip-width,1))}
+#safefit-tryon .sf-body-chest{left:55px;top:105px;width:126px;height:114px;border-radius:48% 48% 35% 35%;background:radial-gradient(ellipse at 35% 23%,#f0c6a8,#c58b6c 78%);transform:scaleX(var(--sf-body-chest-width,1))}
+#safefit-tryon .sf-body-waist{left:72px;top:195px;width:92px;height:83px;border-radius:35% 35% 48% 48%;background:radial-gradient(ellipse at 35% 20%,#edc0a0,#bf896b 80%);transform:scaleX(var(--sf-body-waist-width,1))}
+#safefit-tryon .sf-body-hips{left:53px;top:250px;width:130px;height:86px;border-radius:38% 38% 46% 46%;background:radial-gradient(ellipse at 35% 18%,#e5b393,#bc8466 80%);transform:scaleX(var(--sf-body-hip-width,1))}
 #safefit-tryon .sf-arm{top:127px;width:32px;height:127px;border-radius:48%;background:linear-gradient(90deg,#b87f61,#e6b494 48%,#bd8667)}
 #safefit-tryon .sf-arm.left{left:34px;transform:rotate(9deg)}
 #safefit-tryon .sf-arm.right{right:34px;transform:rotate(-9deg)}
 #safefit-tryon .sf-leg{top:313px;width:47px;height:57px;border-radius:10px 10px 17px 17px;background:linear-gradient(90deg,#b87f61,#e2b08f 48%,#bd8667);transform:scaleY(var(--sf-body-height,1));transform-origin:top}
 #safefit-tryon .sf-leg.left{left:68px}
 #safefit-tryon .sf-leg.right{right:68px}
-#safefit-tryon .sf-cloth-chest{left:49px;top:104px;width:138px;height:135px;border-radius:46% 46% 30% 30%;background:radial-gradient(ellipse at 34% 20%,#8ab18a,var(--sf-fit-color,#4f9662) 72%);transform:scale(var(--sf-chest-width,1),var(--sf-garment-length,1));z-index:2}
-#safefit-tryon .sf-cloth-waist{left:70px;top:200px;width:96px;height:72px;border-radius:25% 25% 42% 42%;background:linear-gradient(90deg,#315c3d,var(--sf-fit-color,#4f9662) 45%,#315c3d);transform:scaleX(var(--sf-waist-width,1));z-index:2}
+#safefit-tryon .sf-cloth-chest{left:49px;top:104px;width:138px;height:135px;border-radius:46% 46% 30% 30%;background:radial-gradient(ellipse at 34% 20%,#c6bdf7,var(--sf-fit-color,#9fe2b7) 72%);transform:scale(var(--sf-chest-width,1),var(--sf-garment-length,1));z-index:2}
+#safefit-tryon .sf-cloth-waist{left:70px;top:200px;width:96px;height:72px;border-radius:25% 25% 42% 42%;background:linear-gradient(90deg,#6e65b8,var(--sf-fit-color,#9fe2b7) 45%,#6e65b8);transform:scaleX(var(--sf-waist-width,1));z-index:2}
 #safefit-tryon .sf-pants{left:57px;top:249px;width:122px;height:109px;border-radius:28% 28% 8% 8%;background:linear-gradient(90deg,#18211f,#354340 48%,#202a27);transform:scale(var(--sf-hip-width,1),var(--sf-garment-length,1));z-index:3}
 #safefit-tryon .sf-skirt{left:48px;top:251px;width:140px;height:100px;border-radius:12% 12% 45% 45%;background:linear-gradient(90deg,#68434a,#a56e76 48%,#744a52);transform:scaleX(var(--sf-hip-width,1));z-index:3}
 #safefit-tryon .sf-bag{left:159px;top:141px;width:39px;height:54px;border-radius:9px;background:linear-gradient(120deg,#e6c98f,#a97f49 72%);z-index:4}
-#safefit-tryon .sf-live-fit.incomplete{border-color:#f0e5c7;background:#fcf8eb;color:#806321}
-#safefit-tryon .sf-live-fit.incomplete i{background:#d9ad48}
-#safefit-tryon .sf-live-fit.incomplete .sf-live-fit-text{line-height:1.55}
-#safefit-tryon.roomy .sf-live-fit{border-color:#f0e5c7;background:#fcf8eb;color:#92701e}
-#safefit-tryon.roomy .sf-live-fit i{background:#e9b847}
-#safefit-tryon .sf-difference-list strong.roomy{color:#a87917}
-#safefit-tryon .sf-difference-list strong.close{color:#987326}
-#safefit-tryon .sf-difference-list strong.poor{color:#ae4e45}
-#safefit-tryon .sf-difference-list strong.fit{color:#367047}
-#safefit-tryon .sf-difference-list strong.unknown{color:#806321;font-size:9px;white-space:normal;text-align:right}
-#safefit-widget .sf-recommend.incomplete{background:#fcf8eb;color:#806321}
-#safefit-widget .sf-recommend.incomplete .sf-star{color:#d1a23d}
-#safefit-widget .sf-recommend.incomplete .sf-score{color:#806321}
-@media(max-width:650px){#safefit-tryon .sf-css-mannequin{transform:perspective(800px) rotateY(var(--sf-rotation,0deg)) scale(.82)}}
-#safefit-tryon .sf-gender-switch{position:absolute;top:12px;right:12px;z-index:5;display:flex;align-items:center;gap:4px;padding:4px;border:1px solid #e3e9e0;border-radius:9px;background:#ffffffec;color:#738073;font-size:9px}#safefit-tryon .sf-gender-switch span{padding:0 4px}#safefit-tryon .sf-gender-switch button{min-width:31px;padding:5px 7px;border:0;border-radius:6px;background:transparent;color:#697569;font:inherit;cursor:pointer}#safefit-tryon .sf-gender-switch button.active{background:#1d513a;color:#fff}#safefit-tryon .sf-stage-profile-name{position:absolute;top:51px;left:13px;z-index:4;max-width:calc(100% - 26px);overflow:hidden;color:#708070;font-size:9px;text-overflow:ellipsis;white-space:nowrap}#safefit-tryon .sf-css-mannequin .sf-body-chest{transform:scaleX(var(--sf-body-chest-width,1))}#safefit-tryon .sf-css-mannequin .sf-body-waist{transform:scaleX(var(--sf-body-waist-width,1))}#safefit-tryon .sf-css-mannequin .sf-body-hips{transform:scaleX(var(--sf-body-hip-width,1))}#safefit-tryon .sf-difference-list strong small{display:block;margin-top:2px;color:#8a9188;font-size:8px;font-weight:500;text-align:right}
-#safefit-tryon .sf-mannequin-stage{cursor:grab;user-select:none}
-#safefit-tryon .sf-mannequin-stage.dragging{cursor:grabbing}
-#safefit-tryon .sf-3d-notice{position:absolute;left:12px;right:12px;bottom:30px;z-index:5;padding:8px 10px;border:1px solid #f0e5c7;border-radius:9px;background:#fcf8ebf2;color:#806321;font-size:9.5px;line-height:1.5;text-align:center}
-#safefit-tryon .sf-3d-notice[hidden]{display:none}
-#safefit-tryon .sf-3d-notice[data-kind="loading"]{border-color:#dce9db;background:#f0f6eef2;color:#367047}
-#safefit-tryon .sf-outfit-option:disabled{opacity:.45;cursor:not-allowed}
-#safefit-tryon .sf-score-incomplete[hidden]{display:none}
-
-/* ---- Widget dạng pill gọn (góc dưới phải, không đè popup) ---- */
-#safefit-widget{top:auto;bottom:18px;right:18px;transform:none;width:272px;max-height:min(560px,calc(100vh - 36px));border-radius:16px;font-size:12px;box-shadow:0 10px 32px #15221824;transition:box-shadow .2s}
-#safefit-widget .sf-head{height:46px;gap:8px;padding:0 8px 0 10px;position:sticky;top:0;z-index:1;background:#fff}
-#safefit-widget .sf-brand{gap:7px;flex:none}
-#safefit-widget .sf-mark{width:26px;height:26px;border-radius:9px;font-size:14px}
-#safefit-widget .sf-brand strong{font-size:13px}
-#safefit-widget .sf-pill-info{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;font-size:10.5px;font-weight:700;color:#2f6a43}
-#safefit-widget .sf-pill-info[data-kind="muted"]{color:#9a7b32;font-weight:600}
-#safefit-widget .sf-toggle{flex:none;width:24px;height:24px;border-radius:50%;font-size:16px}
-#safefit-widget .sf-body{padding:11px 12px}
-#safefit-widget .sf-recommend{padding:9px 10px}
-#safefit-widget .sf-best-size{font-size:18px}
-#safefit-widget .sf-label{margin:10px 0 6px}
-#safefit-widget .sf-size{height:30px;min-width:40px}
-#safefit-widget .sf-tryon-open{height:33px;margin-top:9px}
-#safefit-widget .sf-map-heading{margin:12px 0 4px}
-#safefit-widget .sf-map-row{margin:6px 0;grid-template-columns:58px 1fr 70px}
-#safefit-widget .sf-foot{height:28px;font-size:8.5px}
-#safefit-widget .sf-empty{padding:8px 0 4px}
-#safefit-widget.collapsed{width:auto;min-width:0;max-width:250px;height:auto;border-radius:999px;overflow:hidden;cursor:pointer}
-#safefit-widget.collapsed .sf-head{height:40px;border-bottom:0;padding:0 6px 0 7px;background:transparent}
-#safefit-widget.collapsed:hover{box-shadow:0 12px 34px #1522182e}
-#safefit-widget.sf-updated{box-shadow:0 0 0 3px #7fb08c80,0 10px 32px #15221824}
-@media(max-width:480px){#safefit-widget{right:10px;bottom:10px;width:min(272px,calc(100vw - 20px));max-height:70vh}}
-#safefit-widget .sf-history{padding:0 0 8px;margin-bottom:9px}
-#safefit-widget .sf-history label{font-size:9.5px}
-#safefit-widget .sf-history select{height:28px;margin-top:3px;padding:0 6px;font-family:inherit;font-size:11px}
-#safefit-widget .sf-profile-actions{margin-top:3px}
-#safefit-widget .sf-profile-actions button{font-family:inherit;font-size:9.5px}
-#safefit-widget .sf-product{margin-bottom:6px}
-#safefit-widget::-webkit-scrollbar{width:6px}#safefit-widget::-webkit-scrollbar-thumb{background:#d5ddd3;border-radius:6px}
-#safefit-tryon .sf-difference-list strong small{display:inline;margin:0 0 0 4px;font-size:8.5px;font-weight:600;color:#9a7b32}
-#safefit-tryon .sf-body-details{margin-top:8px;border-top:1px dashed #e3e8e1;padding-top:6px}
-#safefit-tryon .sf-body-details summary{cursor:pointer;font-size:9.5px;font-weight:650;color:#5d6b5d;list-style:none}
-#safefit-tryon .sf-body-details summary::before{content:"▸ ";color:#8aa08c}
-#safefit-tryon .sf-body-details[open] summary::before{content:"▾ "}
-#safefit-tryon .sf-body-measures{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:6px}
-#safefit-tryon .sf-body-measures div{display:flex;justify-content:space-between;gap:6px;font-size:9.5px}
-#safefit-tryon .sf-body-measures span{color:#718071}
-#safefit-tryon .sf-body-measures b{color:#2f4a36;font-weight:650;white-space:nowrap}
-#safefit-tryon .sf-body-measures i{margin-left:3px;font-style:normal;font-weight:500;font-size:8.5px;color:#9a7b32}
-#safefit-widget .sf-map-name[title]{color:#8b7a4f}
-
-/* Chọn trang phục + bảng size trong phòng thử; nhịp khoảng cách gọn, thoáng */
-#safefit-tryon .sf-modal-head{margin-bottom:14px}
-#safefit-tryon .sf-tryon-controls{display:flex;flex-direction:column;gap:14px;padding:2px 2px 0}
-#safefit-tryon .sf-tryon-controls>*{margin:0!important}
-#safefit-tryon .sf-control-block>label{margin-bottom:7px}
-#safefit-tryon .sf-control-block>label small{font-size:9.5px;font-weight:500;color:#9a8a5c}
-#safefit-tryon .sf-garment-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px}
-#safefit-tryon .sf-garment{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 8px 5px 5px;border:1px solid #e2e7df;border-radius:10px;background:#fff;color:#566256;font:inherit;font-size:10.5px;font-weight:600;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
-#safefit-tryon .sf-garment:hover{border-color:#b9cdb9}
-#safefit-tryon .sf-garment.active{border-color:#1d513a;background:#1d513a;color:#fff}
-#safefit-tryon .sf-garment-thumb{position:relative;display:block;flex:none;width:30px;height:38px;border-radius:6px;overflow:hidden;background:#7fa889;box-shadow:inset 0 0 0 1px #00000014}
-#safefit-tryon .sf-garment-thumb img{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;object-fit:cover;object-position:50% 55%;transform:scale(1.35);background:#eceee9}
-#safefit-tryon .sf-garment-text{display:flex;flex-direction:column;gap:1px;min-width:0}
-#safefit-tryon .sf-garment-text b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px;font-weight:650;line-height:1.25}
-#safefit-tryon .sf-garment-text small{font-size:9px;font-weight:500;color:#8a948a}
-#safefit-tryon .sf-garment.active .sf-garment-text small{color:#cfe5d3}
-#safefit-tryon .sf-color-options{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
-#safefit-tryon .sf-color-options[hidden]{display:none}
-#safefit-tryon .sf-color-options>span{font-size:10px;font-weight:650;color:#6f7c6f;margin-right:2px}
-#safefit-tryon .sf-color{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:1px solid #e2e7df;border-radius:999px;background:#fff;color:#566256;font:inherit;font-size:10px;font-weight:600;cursor:pointer}
-#safefit-tryon .sf-color i{display:block;width:13px;height:13px;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1px #00000026}
-#safefit-tryon .sf-color.active{border-color:#1d513a;box-shadow:0 0 0 1px #1d513a;color:#1d513a}
-#safefit-tryon .sf-range-labels span.active{color:#1d513a;font-weight:750}
-#safefit-tryon .sf-chart{width:100%;margin-top:9px;border-collapse:separate;border-spacing:0;font-size:10px;color:#5c675c;border:1px solid #e7ece5;border-radius:9px;overflow:hidden;background:#fff}
-#safefit-tryon .sf-chart th,#safefit-tryon .sf-chart td{padding:4px 2px;text-align:center;font-weight:500}
-#safefit-tryon .sf-chart thead th{background:#f4f7f2;color:#6f7c6f;font-size:9px;font-weight:650}
-#safefit-tryon .sf-chart tbody tr{cursor:pointer}
-#safefit-tryon .sf-chart tbody tr+tr>*{border-top:1px solid #f0f3ee}
-#safefit-tryon .sf-chart tbody th{font-weight:750;color:#3d4c3f}
-#safefit-tryon .sf-chart tbody tr:hover{background:#f6faf5}
-#safefit-tryon .sf-chart tbody tr.active{background:#e8f2e7;color:#1d513a}
-#safefit-tryon .sf-chart tbody tr.active>*{font-weight:700}
-#safefit-tryon .sf-chart tbody tr:focus-visible{outline:2px solid #78a183;outline-offset:-2px}
-#safefit-tryon .sf-live-fit{padding:9px 11px}
-#safefit-tryon .sf-score-incomplete{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:#806321}
-#safefit-tryon .sf-differences{padding:10px 12px}
-#safefit-tryon .sf-differences>strong{margin-bottom:7px}
-#safefit-tryon .sf-difference-list{gap:5px}
-#safefit-tryon .sf-tryon-privacy{padding-top:10px;text-align:center;color:#9aa49a}
-#safefit-tryon .sf-stage-caption{font-size:9.5px}
+@media(max-width:740px){
+  #safefit-tryon .sf-tryon-layout{grid-template-columns:1fr}
+  #safefit-tryon .sf-mannequin-stage{position:relative;height:430px;min-height:430px}
+  #safefit-tryon .sf-css-mannequin{transform:perspective(800px) rotateY(var(--sf-rotation,0deg)) scale(.82)}
+}

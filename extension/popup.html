@@ -1,7 +1,16 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SafeFit</title><link rel="stylesheet" href="popup.css"></head>
 <body><main class="app">
-  <header class="header"><div class="logo-mark">S</div><div><h1>SafeFit</h1><p>Chọn size vừa vặn với bạn</p></div></header>
+  <header class="header">
+    <div class="logo-mark">S</div>
+    <div class="header-text"><h1>SafeFit</h1><p>Chọn size vừa vặn · An tâm riêng tư</p></div>
+    <button type="button" class="dash-open" id="open-dashboard-btn" title="Mở trang SafeFit đầy đủ">Mở Web <span id="popup-journal-count">0</span> ↗</button>
+  </header>
+
+  <div class="account-strip" id="popup-account-strip">
+    <span class="acc-status" id="popup-acc-status">Chưa đăng nhập tài khoản Google</span>
+    <button type="button" class="acc-link" id="popup-google-btn">Đăng nhập Google</button>
+  </div>
 
   <section id="setup-view">
     <div class="section-heading"><h2 id="form-heading">Tạo hồ sơ</h2><span class="hint">Nhập thông số bạn có</span></div>
@@ -34,9 +43,18 @@
           <label>Dài chân<input name="legLength" type="number" min="60" max="140" step="0.5" placeholder="≈ 94"></label>
         </div>
       </details>
-      <label class="quick-label">Hoặc size áo thường mặc vừa nhất
-        <select name="usualSize" id="usualSize"><option value="">Không chọn</option><option value="XS">XS</option><option value="S">S</option><option value="M">M</option><option value="L">L</option><option value="XL">XL</option><option value="XXL">XXL</option></select>
-      </label>
+      <div class="row">
+        <label>Gu mặc ưu tiên
+          <select name="fitPreference" id="fitPreference">
+            <option value="slim">Ôm dáng gọn</option>
+            <option value="regular" selected>Vừa chuẩn</option>
+            <option value="relaxed">Rộng thoải mái</option>
+          </select>
+        </label>
+        <label>Size áo hay mặc
+          <select name="usualSize" id="usualSize"><option value="">Không chọn</option><option value="XS">XS</option><option value="S">S</option><option value="M">M</option><option value="L">L</option><option value="XL">XL</option><option value="XXL">XXL</option></select>
+        </label>
+      </div>
       <p class="form-error" id="form-error" role="alert"></p>
       <div class="form-actions"><button class="secondary" id="cancel-edit" type="button">Hủy</button><button class="primary" type="submit">Lưu hồ sơ</button></div>
     </form>
@@ -46,7 +64,13 @@
     <div class="section-heading"><h2>Hồ sơ của bạn</h2><span class="hint">Chọn để dùng trên cửa hàng</span></div>
     <div id="history-list" class="profile-cards" role="list" aria-label="Danh sách hồ sơ"></div>
     <button class="primary add-profile" type="button">＋ Thêm hồ sơ mới</button>
-    <button class="link-danger" id="delete-button" type="button">Xóa tất cả hồ sơ</button>
+    <button class="primary-outline open-tryon-btn" id="open-tryon-btn" type="button">✦ Tự nhập ảnh và size để ướm thử 3D / Camera</button>
+    <div class="popup-quick-actions">
+      <button class="secondary-sm" id="activate-tab-btn" type="button" title="Mở thẻ tư vấn SafeFit trên trang mua sắm đang xem"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Dùng trên trang này</span></button>
+      <button class="secondary-sm" id="open-journal-btn" type="button"><svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Nhật ký thử đồ</span></button>
+    </div>
+    <p class="activate-status" id="activate-status" role="status"></p>
+    <button class="link-danger" id="delete-button" type="button">Xóa tất cả dữ liệu trên máy</button>
   </section>
 
   <aside id="measure-guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
@@ -55,15 +79,15 @@
       <ul class="guide-list">
         <li><b>Vai</b>Đo ngang phía sau lưng, từ đầu xương vai trái sang đầu xương vai phải.</li>
         <li><b>Ngực</b>Đo vòng qua phần đầy nhất của ngực, thước dây nằm ngang.</li>
-        <li><b>Eo</b>Đo vòng qua chỗ nhỏ nhất của eo (trên rốn khoảng 2–3 cm), thở bình thường.</li>
-        <li><b>Hông &amp; Mông</b>Hông: vòng ngang qua điểm nở nhất của xương chậu. Mông: vòng qua phần đầy nhất của vòng 3.</li>
-        <li><b>Bắp tay &amp; Dài tay</b>Bắp tay: vòng quanh chỗ to nhất. Dài tay: từ đỉnh xương vai, dọc cánh tay hơi gập nhẹ, tới mắt cá cổ tay.</li>
-        <li><b>Đùi &amp; Dài chân</b>Đùi: vòng chỗ to nhất của đùi trên (dưới nếp bẹn ~3–5 cm). Dài chân: từ ngang hông dọc mặt ngoài chân xuống tới mắt cá chân.</li>
+        <li><b>Eo</b>Đo vòng qua chỗ nhỏ nhất của eo (trên rốn khoảng 2 đến 3 cm), thở bình thường.</li>
+        <li><b>Hông và Mông</b>Hông: vòng ngang qua điểm nở nhất của xương chậu. Mông: vòng qua phần đầy nhất của vòng 3.</li>
+        <li><b>Bắp tay và Dài tay</b>Bắp tay: vòng quanh chỗ to nhất. Dài tay: từ đỉnh xương vai, dọc cánh tay hơi gập nhẹ, tới mắt cá cổ tay.</li>
+        <li><b>Đùi và Dài chân</b>Đùi: vòng chỗ to nhất của đùi trên (dưới nếp bẹn khoảng 3 đến 5 cm). Dài chân: từ ngang hông dọc mặt ngoài chân xuống tới mắt cá chân.</li>
       </ul>
-      <p class="guide-tip"><b>Mẹo đo chuẩn:</b> mặc đồ mỏng ôm sát, đứng thẳng tự nhiên, đặt thước vừa khít và không siết..</p>
+      <p class="guide-tip"><b>Mẹo đo chuẩn:</b> mặc đồ mỏng ôm sát, đứng thẳng tự nhiên, đặt thước vừa khít và không siết.</p>
       <button type="button" class="primary guide-done">Đã hiểu</button>
     </div>
   </aside>
 
-  <footer><span class="dot">●</span> Bảo mật cục bộ · Dữ liệu chỉ lưu trên trình duyệt này</footer>
-</main><script src="popup.js"></script></body></html>
+  <footer><span class="dot">●</span> Riêng tư tuyệt đối · Dữ liệu chỉ lưu trên trình duyệt này</footer>
+</main><script src="storage.js"></script><script src="popup.js"></script></body></html>

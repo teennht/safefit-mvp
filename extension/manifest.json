@@ -1,28 +1,63 @@
 {
   "manifest_version": 3,
-  "name": "SafeFit – Chọn size riêng tư",
-  "version": "1.0.0",
-  "description": "So sánh số đo với bảng size ngay trên cửa hàng, dữ liệu lưu cục bộ.",
+  "name": "SafeFit: Chọn size và Ướm thử riêng tư",
+  "version": "1.2.0",
+  "description": "Hỗ trợ chọn kích cỡ theo số đo từng vùng, ướm thử 3D/Camera trực tiếp trên máy và lưu nhật ký thử đồ riêng tư.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "http://localhost/*",
     "http://127.0.0.1/*",
-    "https://*.github.io/*"
+    "https://*.github.io/*",
+    "https://shopee.vn/*",
+    "https://*.shopee.vn/*",
+    "https://shop.tiktok.com/*",
+    "https://*.tiktok.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.fashn.ai/*",
+    "https://*.hf.space/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "options_ui": {
+    "page": "dashboard.html",
+    "open_in_tab": true
+  },
   "action": {
     "default_title": "SafeFit",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
   },
   "content_scripts": [
     {
       "matches": [
         "http://localhost/*",
         "http://127.0.0.1/*",
-        "https://*.github.io/*"
+        "https://*.github.io/*",
+        "https://shopee.vn/*",
+        "https://*.shopee.vn/*",
+        "https://shop.tiktok.com/*",
+        "https://*.tiktok.com/*"
       ],
       "js": [
+        "libs/mediapipe/wasm/vision_wasm_internal.js",
+        "storage.js",
+        "aiTryon.js",
         "content.js"
       ],
       "css": [
@@ -34,14 +69,20 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "storage.js",
         "mannequin3d.js",
+        "arTryon.js",
+        "ar3dOverlay.js",
+        "aiTryon.js",
         "libs/three.module.js",
-        "libs/three.core.js"
+        "libs/three.core.js",
+        "libs/mediapipe/vision_bundle.mjs",
+        "libs/mediapipe/pose_landmarker_lite.task",
+        "libs/mediapipe/wasm/*"
       ],
       "matches": [
-        "http://localhost/*",
-        "http://127.0.0.1/*",
-        "https://*.github.io/*"
+        "http://*/*",
+        "https://*/*"
       ]
     }
   ]
