@@ -301,7 +301,12 @@ h3{margin:0 0 8px;font-size:14.5px;color:var(--ink)}
 .upload-preview-info strong{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .upload-preview-info small{color:var(--ok);font-size:11px;font-weight:600}
 
-.table-head-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:12.5px;color:var(--ink)}
+.table-head-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:7px;font-size:12.5px;color:var(--ink)}
+.chart-add-btn{display:inline-flex!important;align-items:center;gap:5px;cursor:pointer;background:#f4f1fd!important;border-color:#d6cef6!important;color:var(--ink)!important}
+.chart-add-btn:hover{background:#eae4fc!important;border-color:var(--ink)!important}
+.chart-tab-bar{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;margin-bottom:8px;border-radius:11px;background:#f2f1ec;border:1px solid #e6e4dc}
+.chart-tab-btn{height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#555;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}
+.chart-tab-btn.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px #14141414}
 .size-input-wrap{border:1px solid var(--border);border-radius:12px;overflow:auto;background:#fff}
 .size-input-table{width:100%;border-collapse:collapse;font-size:12px}
 .size-input-table th,.size-input-table td{padding:5px 4px;border-bottom:1px solid #f0efe9;text-align:center}
@@ -317,8 +322,20 @@ h3{margin:0 0 8px;font-size:14.5px;color:var(--ink)}
 .more-options textarea{width:100%;padding:7px;border:1px solid #e1dfd8;border-radius:9px;font:12px/1.4 ui-monospace,Consolas,monospace;resize:vertical}
 .flat-check{display:flex!important;align-items:center;gap:7px;font-size:12px;color:#444;cursor:pointer}
 .flat-check input{width:15px!important;height:15px!important;margin:0!important;accent-color:var(--ink)}
-.ref-chart-preview{border:1px solid #e4e2da;border-radius:9px;background:#fff;padding:6px;text-align:center}
-.ref-chart-preview img{max-width:100%;max-height:150px;object-fit:contain;border-radius:5px}
+.ref-chart-preview{margin-top:9px;border:1px solid #e4e2da;border-radius:12px;background:#faf9f6;padding:9px 10px}
+.ref-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:11.5px;color:var(--ink)}
+.ref-chart-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.ref-chart-card{position:relative;border:1px solid #e4e2da;border-radius:10px;background:#fff;padding:5px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.ref-chart-card.active{border-color:var(--ink);box-shadow:0 0 0 2px #c5bbf580}
+.ref-chart-card img{width:100%;height:86px;object-fit:contain;border-radius:6px;background:#fbfaf7;display:block}
+.ref-chart-card.expanded img{height:180px}
+.ref-chart-card-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10.5px}
+.ref-chart-badge{display:inline-block;padding:1px 6px;border-radius:999px;background:#f3f0fc;color:var(--ink);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ref-chart-badge.body{background:#eaf7dc}
+.ref-chart-badge.pending{background:#f5f3ed;color:#666}
+.ref-chart-del{position:absolute;top:4px;right:4px;width:20px;height:20px;border:1px solid #e2e0d8;border-radius:50%;background:#ffffffee;color:#555;font-size:13px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.ref-chart-del:hover{background:#fff0f3;color:var(--bad);border-color:#f3c4ce}
+.ref-chart-status{display:block;margin-top:7px;line-height:1.45}
 
 /* Cột phải 3D / Camera + Phân tích */
 .output-col{display:grid;gap:14px}

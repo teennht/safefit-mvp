@@ -5,7 +5,7 @@
   const EXTENDED_KEYS = ["highHip", "shoulder", "bicep", "armLength", "thigh", "legLength"];
   const PREF_LABEL = { slim: "Ôm gọn", regular: "Vừa vặn", relaxed: "Rộng rãi" };
   const STRETCH_LABEL = { none: "Không co giãn", medium: "Co giãn nhẹ", high: "Co giãn nhiều" };
-  const STATUS_LABEL = { fit: "Vừa vặn", close: "Hơi ôm", roomy: "Rộng rãi", poor: "Hơi chật" };
+  const STATUS_LABEL = { fit: "Vừa vặn", close: "Hơi ôm", roomy: "Rộng", poor: "Chật" };
 
   let profiles = [];
   let activeId = null;
@@ -16,7 +16,15 @@
 
   const studio = {
     mode: "3d",
-    category: "shirt",
+    category: "tee",
+    detectedSleeve: null,
+    userEditedTable: false,
+    tableColumns: null,
+    chartType: "garment",
+    activeChartTab: "garment",
+    savedCharts: { garment: null, body: null },
+    refChartImages: [],
+    expandedChartImgId: null,
     fabric: "medium",
     colorHex: "#c5bbf5",
     imageDataUrl: null,
@@ -253,15 +261,42 @@
   // =====================================================================
   // TAB 1: TỰ NHẬP SẢN PHẨM & ƯỚM THỬ (AVATAR 3D + PHÂN TÍCH + CAMERA)
   // =====================================================================
+  const DEFAULT_TITLES = {
+    shirt: "Áo Sơ Mi Dáng Rộng",
+    polo: "Áo Polo Cổ Bẻ",
+    tee: "Áo Thun Cơ Bản",
+    jacket: "Áo Khoác Dáng Ngắn",
+    dress: "Đầm Liền Dáng Suông",
+    pants: "Quần Ống Suông",
+    skirt: "Chân Váy Dáng Dài"
+  };
+
+  function activeTableColumns() {
+    if (Array.isArray(studio.tableColumns) && studio.tableColumns.length) return studio.tableColumns;
+    return Engine.typeOf(studio.category).columns || ["shoulder", "chest", "waist", "length"];
+  }
+
+  function syncTextFromTable(force = false) {
+    const pasteEl = document.getElementById("paste-size-text");
+    if (!pasteEl) return;
+    if (!force && document.activeElement === pasteEl) return;
+    pasteEl.value = Engine.serializeRowsToText(studio.rows, studio.category, activeTableColumns());
+  }
+
   function loadSampleRows(category) {
     const type = Engine.typeOf(category);
     studio.rows = (type.sample || []).map((r) => ({ ...r }));
+    studio.tableColumns = null;
+    studio.chartType = "garment";
+    studio.activeChartTab = "garment";
+    studio.savedCharts = { garment: null, body: null };
+    studio.userEditedTable = false;
+    syncChartTabBar();
     renderSizeInputTable();
   }
 
-  function renderSizeInputTable() {
-    const type = Engine.typeOf(studio.category);
-    const cols = type.columns || ["shoulder", "chest", "waist", "length"];
+  function renderSizeInputTable(syncText = true) {
+    const cols = activeTableColumns();
     document.getElementById("custom-size-thead").innerHTML = `<tr>
       <th>Size</th>
       ${cols.map((k) => `<th>${esc(Engine.labelFor(k, studio.category))}</th>`).join("")}
@@ -269,31 +304,55 @@
     </tr>`;
     document.getElementById("custom-size-tbody").innerHTML = studio.rows.map((row, idx) => `
       <tr data-row-idx="${idx}">
-        <td><input type="text" class="size-code" data-col="size" value="${esc(row.size || "")}" maxlength="6" placeholder="M"></td>
-        ${cols.map((k) => `<td><input type="number" step="0.5" min="10" max="220" data-col="${esc(k)}" value="${row[k] ?? ""}" placeholder="..."></td>`).join("")}
+        <td><input type="text" class="size-code" data-col="size" value="${esc(row.size || "")}" maxlength="8" placeholder="M"></td>
+        ${cols.map((k) => {
+          const rng = row._ranges?.[k];
+          const tip = rng ? ` title="Khoảng khuyến nghị: ${rng[0]} đến ${rng[1]} cm"` : "";
+          return `<td><input type="number" step="0.5" min="10" max="220" data-col="${esc(k)}" value="${row[k] ?? ""}" placeholder="..."${tip}></td>`;
+        }).join("")}
         <td><button type="button" class="row-del-btn" data-del-row="${idx}" title="Xóa dòng size">×</button></td>
       </tr>`).join("");
+    if (syncText) syncTextFromTable(false);
   }
 
   function readRowsFromTable() {
+    const prevRows = studio.rows || [];
     const rows = [];
-    document.querySelectorAll("#custom-size-tbody tr").forEach((tr) => {
+    document.querySelectorAll("#custom-size-tbody tr").forEach((tr, idx) => {
       const obj = {};
+      const prevRow = prevRows[idx];
+      if (prevRow?._ranges) obj._ranges = { ...prevRow._ranges };
       tr.querySelectorAll("input[data-col]").forEach((inp) => {
         const col = inp.dataset.col;
         const val = inp.value.trim();
         if (col === "size") obj.size = val.toUpperCase();
-        else if (val !== "") obj[col] = Number(val);
+        else if (val !== "") {
+          const numVal = Number(val);
+          obj[col] = numVal;
+          if (obj._ranges?.[col] && prevRow?.[col] !== numVal) delete obj._ranges[col];
+        }
       });
+      if (obj._ranges && !Object.keys(obj._ranges).length) delete obj._ranges;
       if (obj.size) rows.push(obj);
     });
     studio.rows = rows;
+    if (studio.savedCharts[studio.activeChartTab]) {
+      studio.savedCharts[studio.activeChartTab] = {
+        rows: rows.map((r) => ({ ...r, ...(r._ranges ? { _ranges: { ...r._ranges } } : {}) })),
+        columns: activeTableColumns()
+      };
+    }
+    syncTextFromTable(false);
     return rows;
   }
 
   function buildCustomProduct() {
-    const isFlat = document.getElementById("custom-flat-mode").checked;
+    const isFlat = document.getElementById("custom-flat-mode").checked && studio.chartType !== "body";
     const sizes = Engine.normalizeRowsToSizes(studio.rows, isFlat);
+    const ranges = {};
+    for (const row of studio.rows || []) {
+      if (row.size && row._ranges) ranges[row.size] = row._ranges;
+    }
     return {
       id: "custom-studio-item",
       name: document.getElementById("custom-name").value.trim() || "Sản phẩm tự nhập",
@@ -302,6 +361,8 @@
       fabric: studio.fabric,
       colorHex: studio.colorHex,
       image: studio.imageDataUrl,
+      chartType: studio.chartType || (Object.keys(ranges).length ? "body" : "garment"),
+      ranges,
       sizes
     };
   }
@@ -352,6 +413,46 @@
     btn.setAttribute("aria-pressed", String(hasImg && studio.frontImageOn));
   }
 
+  function applyImageAnalysis(processed, noteEl) {
+    studio.cutoutCanvas = processed?.canvas || null;
+    if (processed?.dominantHex) {
+      studio.colorHex = processed.dominantHex;
+      document.getElementById("custom-color-input").value = studio.colorHex;
+      document.querySelectorAll("#custom-swatches .swatch").forEach((b) => {
+        b.classList.toggle("active", (b.dataset.hex || "").toLowerCase() === studio.colorHex.toLowerCase());
+      });
+    }
+    if (processed?.detectedCategory && Engine.GARMENT_TYPES[processed.detectedCategory]) {
+      const prevCat = studio.category;
+      studio.category = processed.detectedCategory;
+      studio.detectedSleeve = processed.detectedSleeve || null;
+      document.getElementById("custom-category").value = studio.category;
+      const nameEl = document.getElementById("custom-name");
+      const curName = nameEl.value.trim();
+      if (!curName || curName === "Sản phẩm tự nhập" || Object.values(DEFAULT_TITLES).includes(curName)) {
+        const sleeveLabel = studio.category === "tee" && studio.detectedSleeve === "long" ? "Áo Thun Tay Dài" : DEFAULT_TITLES[studio.category];
+        nameEl.value = sleeveLabel || "Sản phẩm tự nhập";
+      }
+      if (prevCat !== studio.category && !studio.userEditedTable) {
+        loadSampleRows(studio.category);
+        studio.selectedSize = null;
+      }
+    } else if (processed?.detectedSleeve) {
+      studio.detectedSleeve = processed.detectedSleeve;
+    }
+    if (studio.mannequinView && studio.cutoutCanvas) {
+      studio.mannequinView.setFrontImage(studio.cutoutCanvas);
+    }
+    if (noteEl) {
+      const catText = processed?.detectedCategory
+        ? `${Engine.typeOf(processed.detectedCategory).label}${processed.detectedSleeve === "long" && processed.detectedCategory === "tee" ? " tay dài" : ""}`
+        : null;
+      const colorText = processed?.colorName ? `màu ${processed.colorName.toLowerCase()}` : null;
+      const summary = [catText, colorText].filter(Boolean).join(" · ");
+      noteEl.textContent = summary ? `Đã tự nhận diện: ${summary}` : "Đã tách nền cho Camera và tự lấy màu cho 3D";
+    }
+  }
+
   async function handleProductImage(file) {
     if (!file) return;
     const msg = document.getElementById("custom-form-msg");
@@ -365,23 +466,12 @@
       document.getElementById("upload-empty-state").hidden = true;
       document.getElementById("upload-preview-state").hidden = false;
       const noteEl = document.getElementById("custom-img-note");
-      if (noteEl) noteEl.textContent = "Đang tách nền và lấy màu tự động…";
+      if (noteEl) noteEl.textContent = "Đang phân tích loại trang phục và màu sắc…";
 
       try {
         const [arMod, imgEl] = await Promise.all([loadArModule(), loadImageEl(dataUrl)]);
         const processed = arMod.processProductCutout(imgEl, 42);
-        studio.cutoutCanvas = processed?.canvas || null;
-        if (processed?.dominantHex) {
-          studio.colorHex = processed.dominantHex;
-          document.getElementById("custom-color-input").value = studio.colorHex;
-          document.querySelectorAll("#custom-swatches .swatch").forEach((b) => {
-            b.classList.toggle("active", (b.dataset.hex || "").toLowerCase() === studio.colorHex.toLowerCase());
-          });
-        }
-        if (studio.mannequinView && studio.cutoutCanvas) {
-          studio.mannequinView.setFrontImage(studio.cutoutCanvas);
-        }
-        if (noteEl) noteEl.textContent = "Đã tách nền cho Camera và tự lấy màu cho 3D";
+        applyImageAnalysis(processed, noteEl);
       } catch {
         studio.cutoutCanvas = null;
         if (noteEl) noteEl.textContent = "Đã sẵn sàng thử trên Camera";
@@ -398,6 +488,7 @@
     studio.imageDataUrl = null;
     studio.imageName = "";
     studio.cutoutCanvas = null;
+    studio.detectedSleeve = null;
     studio.frontImageOn = false;
     studio.mannequinView?.setFrontImage(null);
     document.getElementById("custom-product-image").value = "";
@@ -463,12 +554,7 @@
         try {
           const imgEl = await loadImageEl(src);
           const processed = mod.processProductCutout(imgEl, 44);
-          studio.cutoutCanvas = processed?.canvas || null;
-          if (processed?.dominantHex) {
-            studio.colorHex = processed.dominantHex;
-            document.getElementById("custom-color-input").value = studio.colorHex;
-          }
-          studio.mannequinView?.setFrontImage?.(studio.cutoutCanvas);
+          applyImageAnalysis(processed, document.getElementById("custom-img-note"));
         } catch { /* giữ nguyên ảnh đã tải */ }
         syncFrontImageButton();
         updateStudio();
@@ -509,6 +595,7 @@
     const sizeName = studio.selectedSize || Engine.sizesOf(prod.sizes)[0];
     if (!sizeName) return;
     const evalRes = evalArg || Engine.evaluateSize(prod, sizeName, prof, studio.fitPrefOverride || prof.fitPreference);
+    const { fitScaleX, fitScaleY } = Engine.computeArFitScale(prod, sizeName, prof);
     studio.arController.setProduct({
       name: prod.name,
       category: prod.category,
@@ -517,6 +604,8 @@
       score: evalRes.score,
       image: prod.image,
       colorHex: prod.colorHex,
+      fitScaleX,
+      fitScaleY,
       parts: evalRes.parts.filter((p) => p.value).map((p) => ({
         key: p.key,
         label: p.label,
@@ -567,7 +656,7 @@
     document.getElementById("out-product-subtitle").textContent = studio.mode === "ar"
       ? `${Engine.typeOf(prod.category).label} · Kéo trực tiếp lên khung để căn áo`
       : `${Engine.typeOf(prod.category).label} · Kéo để xoay 360° · Cuộn để thu phóng`;
-    document.getElementById("studio-stage-badge").textContent = `Size ${studio.selectedSize}${studio.heatmap ? " · Vùng ôm/rộng" : ""}`;
+    document.getElementById("studio-stage-badge").textContent = `Size ${studio.selectedSize}`;
 
     const refThumb = document.getElementById("studio-ref-thumb");
     if (prod.image) {
@@ -590,12 +679,7 @@
 
     document.getElementById("out-selected-size").textContent = `Size ${studio.selectedSize}`;
     document.getElementById("out-score-badge").textContent = current.score != null ? `Độ vừa ${current.score}%` : "Chưa đủ số đo";
-    const prefText = (PREF_LABEL[fitPref] || "Vừa vặn").toLowerCase();
-    document.getElementById("out-best-note").textContent = best?.score != null
-      ? (best.size === studio.selectedSize
-        ? `Phù hợp nhất cho gu mặc ${prefText} của bạn.`
-        : `Khuyên dùng Size ${best.size} (${best.score}%) cho gu mặc ${prefText}.`)
-      : "Nhập thêm số đo để chấm điểm chính xác hơn.";
+    document.getElementById("out-best-note").textContent = Engine.buildFitSummary(prod, current, ranked, fitPref);
 
     document.getElementById("out-size-pills").innerHTML = allSizes.map((s) => {
       const isAct = s === studio.selectedSize;
@@ -609,7 +693,9 @@
     document.getElementById("out-fit-rows").innerHTML = current.parts.map((p) => {
       if (!p.value) return `<div class="fit-row"><div class="fit-row-label">${esc(p.label)}</div><div class="fit-bar"></div><div class="fit-row-val">Chưa có số đo</div></div>`;
       const deltaAbs = Math.abs(p.value.delta).toFixed(1);
-      const diffText = p.value.delta > 0 ? `rộng hơn ${deltaAbs} cm` : p.value.delta < 0 ? `nhỏ hơn ${deltaAbs} cm` : "bằng số đo";
+      const diffText = p.bodyChart && Array.isArray(p.range)
+        ? `khuyến nghị ${p.range[0]} đến ${p.range[1]} cm`
+        : p.value.delta > 0 ? `rộng hơn ${deltaAbs} cm` : p.value.delta < 0 ? `nhỏ hơn ${deltaAbs} cm` : "bằng số đo";
       const estTag = p.estimated ? `<small>ước tính</small>` : `<small>bạn: ${p.bodyValue} cm</small>`;
       return `<div class="fit-row">
         <div class="fit-row-label">${esc(p.label)}${estTag}</div>
@@ -622,6 +708,7 @@
       studio.mannequinView.update(Engine.build3DParams(prod, studio.selectedSize, prof, {
         gender: effGender,
         fitPref,
+        sleeve: studio.detectedSleeve,
         heatmap: studio.heatmap,
         frontImageActive: studio.frontImageOn && !!studio.cutoutCanvas,
         bottom: studio.bottom,
@@ -710,14 +797,11 @@
   // Sự kiện nhập sản phẩm
   document.getElementById("custom-category").addEventListener("change", (e) => {
     studio.category = e.target.value;
+    studio.detectedSleeve = null;
     studio.selectedSize = null;
-    const defaultTitles = {
-      shirt: "Áo Sơ Mi Dáng Rộng", polo: "Áo Polo Cổ Bẻ", tee: "Áo Thun Cơ Bản",
-      dress: "Đầm Liền Dáng Suông", pants: "Quần Ống Suông", skirt: "Chân Váy Dáng Dài"
-    };
     const nameEl = document.getElementById("custom-name");
-    if (!nameEl.value.trim() || Object.values(defaultTitles).includes(nameEl.value.trim())) {
-      nameEl.value = defaultTitles[studio.category] || "Sản phẩm tự nhập";
+    if (!nameEl.value.trim() || Object.values(DEFAULT_TITLES).includes(nameEl.value.trim()) || nameEl.value.trim() === "Áo Thun Tay Dài") {
+      nameEl.value = DEFAULT_TITLES[studio.category] || "Sản phẩm tự nhập";
     }
     loadSampleRows(studio.category);
     updateStudio();
@@ -751,7 +835,7 @@
   uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("dragover"));
   uploadZone.addEventListener("drop", (e) => { e.preventDefault(); uploadZone.classList.remove("dragover"); handleProductImage(e.dataTransfer?.files?.[0]); });
 
-  document.getElementById("custom-size-tbody").addEventListener("input", () => { readRowsFromTable(); updateStudio(); });
+  document.getElementById("custom-size-tbody").addEventListener("input", () => { studio.userEditedTable = true; readRowsFromTable(); updateStudio(); });
   document.getElementById("custom-size-tbody").addEventListener("click", (e) => {
     const del = e.target.closest("[data-del-row]");
     if (!del) return;
@@ -769,36 +853,323 @@
     const nextSize = nextNames.find((s) => !used.has(s)) || `S${studio.rows.length + 1}`;
     const last = studio.rows[studio.rows.length - 1] || {};
     const copy = { size: nextSize };
-    for (const k of Engine.typeOf(studio.category).columns) {
+    for (const k of activeTableColumns()) {
       if (Number(last[k]) > 0) copy[k] = Math.round((Number(last[k]) + (k === "shoulder" || k === "length" ? 2 : 4)) * 10) / 10;
     }
     studio.rows.push(copy);
+    studio.userEditedTable = true;
     renderSizeInputTable();
     updateStudio();
   });
   document.getElementById("fill-sample-sizes-btn").addEventListener("click", () => { loadSampleRows(studio.category); studio.selectedSize = null; updateStudio(); });
 
-  document.getElementById("ref-chart-img-input").addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => { document.getElementById("ref-chart-img").src = reader.result; document.getElementById("ref-chart-preview").hidden = false; };
-    reader.readAsDataURL(file);
-  });
-  document.getElementById("apply-paste-btn").addEventListener("click", () => {
-    const parsed = Engine.parsePastedTable(document.getElementById("paste-size-text").value, document.getElementById("custom-flat-mode").checked);
-    const msg = document.getElementById("custom-form-msg");
-    if (!parsed) {
-      msg.classList.add("error");
-      msg.textContent = "Chưa tách được bảng size. Dòng đầu hãy ghi tên cột (Size, Vai, Ngực, Eo, Dài) và mỗi size 1 dòng.";
+  function syncChartTabBar() {
+    const bar = document.getElementById("chart-tab-bar");
+    if (!bar) return;
+    const hasBoth = !!(studio.savedCharts.garment && studio.savedCharts.body);
+    bar.hidden = !hasBoth;
+    bar.querySelectorAll("[data-chart-tab]").forEach((btn) => {
+      const on = btn.dataset.chartTab === studio.activeChartTab;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", String(on));
+    });
+  }
+
+  function switchChartTab(tab) {
+    const next = tab === "body" ? "body" : "garment";
+    const target = studio.savedCharts[next];
+    if (!target) return;
+    studio.activeChartTab = next;
+    studio.chartType = next;
+    studio.rows = target.rows.map((r) => ({ ...r, ...(r._ranges ? { _ranges: { ...r._ranges } } : {}) }));
+    studio.tableColumns = target.columns?.length ? [...target.columns] : null;
+    studio.selectedSize = null;
+    syncChartTabBar();
+    renderSizeInputTable(true);
+    syncTextFromTable(true);
+    renderChartGallery();
+    updateStudio();
+  }
+
+  const COL_CANONICAL_ORDER = ["shoulder", "chest", "waist", "highHip", "hip", "thigh", "bicep", "armLength", "length"];
+  function mergeChartBucket(bucket, incomingRows, incomingCols) {
+    const bySize = new Map();
+    const sizeOrder = [];
+    const addRows = (rows) => {
+      for (const r of rows || []) {
+        if (!r?.size) continue;
+        let cur = bySize.get(r.size);
+        if (!cur) {
+          cur = { size: r.size };
+          bySize.set(r.size, cur);
+          sizeOrder.push(r.size);
+        }
+        for (const [k, v] of Object.entries(r)) {
+          if (k === "size" || k === "_ranges") continue;
+          if (Number(v) > 0) cur[k] = v;
+        }
+        if (r._ranges) cur._ranges = { ...(cur._ranges || {}), ...r._ranges };
+      }
+    };
+    if (bucket?.rows) addRows(bucket.rows);
+    addRows(incomingRows);
+    const colSet = new Set([...(bucket?.columns || []), ...(incomingCols || [])]);
+    const columns = COL_CANONICAL_ORDER.filter((k) => colSet.has(k));
+    return { rows: sizeOrder.map((sz) => bySize.get(sz)), columns };
+  }
+
+  function renderChartGallery() {
+    const previewEl = document.getElementById("ref-chart-preview");
+    const galleryEl = document.getElementById("ref-chart-gallery");
+    const countEl = document.getElementById("ref-chart-count");
+    const addLbl = document.getElementById("add-chart-img-label");
+    const list = studio.refChartImages;
+    previewEl.hidden = list.length === 0;
+    if (addLbl) addLbl.textContent = list.length ? `＋ Thêm ảnh (${list.length})` : "＋ Ảnh size chart";
+    if (!list.length) {
+      galleryEl.innerHTML = "";
       return;
     }
+    countEl.textContent = `Ảnh bảng size đã tải (${list.length} ảnh)`;
+    galleryEl.innerHTML = list.map((item, idx) => {
+      const badgeClass = item.loading ? "pending" : item.chartType === "body" ? "body" : "";
+      const badgeText = item.loading
+        ? "Đang đọc…"
+        : item.parsed
+          ? (item.chartType === "body" ? "Số đo cơ thể" : "Kích cỡ sản phẩm")
+          : `Ảnh ${idx + 1}`;
+      const isExpanded = studio.expandedChartImgId === item.id;
+      const isActiveTab = item.parsed && item.chartType === studio.activeChartTab && !!(studio.savedCharts.garment && studio.savedCharts.body);
+      return `<div class="ref-chart-card${isExpanded ? " expanded" : ""}${isActiveTab ? " active" : ""}" data-chart-img-id="${esc(item.id)}" title="Bấm để phóng to hoặc chuyển sang bảng của ảnh này">
+        <button type="button" class="ref-chart-del" data-del-chart-img="${esc(item.id)}" aria-label="Xóa ảnh bảng size">×</button>
+        <img src="${esc(item.dataUrl)}" alt="${esc(item.name || `Ảnh bảng size ${idx + 1}`)}">
+        <div class="ref-chart-card-meta"><span class="ref-chart-badge ${badgeClass}">${esc(badgeText)}</span></div>
+      </div>`;
+    }).join("");
+  }
+
+  function rebuildChartsFromImages(preferredTab = null) {
+    let garmentBucket = null;
+    let bodyBucket = null;
+    for (const item of studio.refChartImages) {
+      if (!item.parsed || !item.rows?.length) continue;
+      if (item.chartType === "body") bodyBucket = mergeChartBucket(bodyBucket, item.rows, item.columns);
+      else garmentBucket = mergeChartBucket(garmentBucket, item.rows, item.columns);
+    }
+    studio.savedCharts = { garment: garmentBucket, body: bodyBucket };
+    const statusEl = document.getElementById("ref-chart-ocr-status");
+    const nextTab = preferredTab && studio.savedCharts[preferredTab]
+      ? preferredTab
+      : studio.savedCharts[studio.activeChartTab]
+        ? studio.activeChartTab
+        : (studio.savedCharts.garment ? "garment" : studio.savedCharts.body ? "body" : null);
+
+    syncChartTabBar();
+    if (nextTab) {
+      const chosen = studio.savedCharts[nextTab];
+      studio.activeChartTab = nextTab;
+      studio.chartType = nextTab;
+      studio.rows = chosen.rows.map((r) => ({ ...r, ...(r._ranges ? { _ranges: { ...r._ranges } } : {}) }));
+      studio.tableColumns = chosen.columns?.length ? [...chosen.columns] : null;
+      studio.userEditedTable = true;
+      studio.selectedSize = null;
+      renderSizeInputTable(true);
+      syncTextFromTable(true);
+      updateStudio();
+      const totalRead = studio.refChartImages.filter((it) => it.parsed).length;
+      if (garmentBucket && bodyBucket) {
+        statusEl.textContent = `Đã đọc ${totalRead} ảnh (Kích cỡ sản phẩm và Số đo cơ thể). Bấm chuyển tab phía trên bảng để xem từng bảng.`;
+      } else {
+        const rangeText = chosen.rows.length > 1 ? ` (${chosen.rows[0].size} đến ${chosen.rows[chosen.rows.length - 1].size})` : "";
+        const typeText = nextTab === "body" ? "Số đo cơ thể" : "Kích cỡ sản phẩm";
+        statusEl.textContent = `Đã đọc ${chosen.rows.length} dòng size${rangeText} · ${typeText} từ ${totalRead} ảnh và đồng bộ lên bảng.`;
+      }
+    }
+    renderChartGallery();
+  }
+
+  function applyTextToTable(rawText, { silent = false, syncTextBack = false } = {}) {
+    const parsed = Engine.parsePastedTable(rawText, document.getElementById("custom-flat-mode").checked);
+    const msg = document.getElementById("custom-form-msg");
+    if (!parsed) {
+      if (!silent) {
+        msg.classList.add("error");
+        msg.textContent = "Chưa tách được bảng size. Dòng đầu hãy ghi tên cột (Size, Vai, Ngực, Eo, Dài) và mỗi size 1 dòng.";
+      }
+      return null;
+    }
     studio.rows = parsed;
-    renderSizeInputTable();
+    studio.chartType = parsed._chartType || "garment";
+    studio.activeChartTab = studio.chartType;
+    studio.tableColumns = parsed._columns?.length ? parsed._columns : null;
+    studio.savedCharts[studio.activeChartTab] = {
+      rows: parsed.map((r) => ({ ...r, ...(r._ranges ? { _ranges: { ...r._ranges } } : {}) })),
+      columns: studio.tableColumns || activeTableColumns()
+    };
+    studio.userEditedTable = true;
     studio.selectedSize = null;
+    syncChartTabBar();
+    renderSizeInputTable(syncTextBack);
+    if (syncTextBack) syncTextFromTable(true);
     msg.classList.remove("error");
-    msg.textContent = `Đã đưa ${parsed.length} dòng size vào bảng!`;
+    if (!silent) {
+      const chartNote = studio.chartType === "body" ? " (bảng số đo cơ thể)" : "";
+      msg.textContent = `Đã đồng bộ ${parsed.length} dòng size${chartNote} vào bảng tự nhập và khung chữ!`;
+    }
     updateStudio();
+    return parsed;
+  }
+
+  async function scanChartImageItems(items) {
+    if (!items?.length) return;
+    const statusEl = document.getElementById("ref-chart-ocr-status");
+    const rescanBtn = document.getElementById("rescan-chart-img-btn");
+    if (rescanBtn) rescanBtn.disabled = true;
+    const forceFlat = document.getElementById("custom-flat-mode").checked;
+    let lastTab = null;
+    try {
+      const aiApi = globalThis.SafeFitAI;
+      if (!aiApi?.extractSizeChartFromImage) throw new Error("Bộ đọc ảnh bảng size chưa sẵn sàng.");
+      const cfg = await Store.loadAiConfig();
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        item.loading = true;
+        renderChartGallery();
+        statusEl.textContent = items.length > 1
+          ? `Đang đọc ảnh bảng size ${i + 1} / ${items.length}…`
+          : "Đang tự động đọc bảng size từ ảnh…";
+        try {
+          const ocr = await aiApi.extractSizeChartFromImage(item.dataUrl, cfg);
+          item.rawText = ocr.text || "";
+          const parsed = Engine.parsePastedTable(item.rawText, forceFlat);
+          if (parsed && parsed.length) {
+            item.parsed = true;
+            item.rows = parsed;
+            item.chartType = parsed._chartType || "garment";
+            item.columns = parsed._columns?.length ? parsed._columns : null;
+            lastTab = item.chartType;
+          } else {
+            item.parsed = false;
+            item.rows = null;
+            if (item.rawText) document.getElementById("paste-size-text").value = item.rawText;
+          }
+        } catch (err) {
+          item.parsed = false;
+          item.error = err?.message || "";
+        } finally {
+          item.loading = false;
+        }
+      }
+      rebuildChartsFromImages(lastTab);
+      if (!studio.refChartImages.some((it) => it.parsed)) {
+        statusEl.textContent = "Chưa tự tách được bảng từ ảnh này. Bạn có thể xem trực tiếp ảnh trên để sửa nhanh bảng hoặc dán chữ ở mục Tùy chọn thêm.";
+      }
+    } catch (err) {
+      statusEl.textContent = err?.message || "Bạn có thể nhìn trực tiếp ảnh này để nhập hoặc dán vào khung bên dưới.";
+    } finally {
+      if (rescanBtn) rescanBtn.disabled = false;
+      renderChartGallery();
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Không đọc được tệp ảnh."));
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  document.getElementById("ref-chart-img-input").addEventListener("change", async (e) => {
+    const files = [...(e.target.files || [])].filter((f) => f && f.type.startsWith("image/"));
+    e.target.value = "";
+    if (!files.length) return;
+    const added = [];
+    for (const file of files) {
+      if (studio.refChartImages.length >= 6) break;
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        const item = {
+          id: `chart-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name || `Ảnh ${studio.refChartImages.length + 1}`,
+          dataUrl,
+          loading: true,
+          parsed: false,
+          chartType: "garment",
+          rows: null,
+          columns: null,
+          rawText: ""
+        };
+        studio.refChartImages.push(item);
+        added.push(item);
+      } catch { /* bỏ qua ảnh lỗi */ }
+    }
+    if (!added.length) return;
+    renderChartGallery();
+    await scanChartImageItems(added);
+  });
+
+  document.getElementById("ref-chart-gallery").addEventListener("click", (e) => {
+    const delBtn = e.target.closest("[data-del-chart-img]");
+    if (delBtn) {
+      const id = delBtn.dataset.delChartImg;
+      studio.refChartImages = studio.refChartImages.filter((it) => it.id !== id);
+      if (studio.expandedChartImgId === id) studio.expandedChartImgId = null;
+      if (!studio.refChartImages.length) {
+        studio.savedCharts = { garment: null, body: null };
+        document.getElementById("ref-chart-ocr-status").textContent = "";
+        syncChartTabBar();
+        renderChartGallery();
+      } else {
+        rebuildChartsFromImages();
+      }
+      return;
+    }
+    const card = e.target.closest("[data-chart-img-id]");
+    if (!card) return;
+    const id = card.dataset.chartImgId;
+    const item = studio.refChartImages.find((it) => it.id === id);
+    studio.expandedChartImgId = studio.expandedChartImgId === id ? null : id;
+    if (item?.parsed && item.chartType !== studio.activeChartTab && studio.savedCharts[item.chartType]) {
+      switchChartTab(item.chartType);
+    } else {
+      renderChartGallery();
+    }
+  });
+
+  document.getElementById("chart-tab-bar").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-chart-tab]");
+    if (btn) switchChartTab(btn.dataset.chartTab);
+  });
+
+  document.getElementById("rescan-chart-img-btn").addEventListener("click", () => scanChartImageItems(studio.refChartImages));
+  document.getElementById("clear-chart-img-btn").addEventListener("click", () => {
+    studio.refChartImages = [];
+    studio.savedCharts = { garment: null, body: null };
+    studio.expandedChartImgId = null;
+    studio.activeChartTab = "garment";
+    document.getElementById("ref-chart-ocr-status").textContent = "";
+    syncChartTabBar();
+    renderChartGallery();
+  });
+
+  let pasteSyncTimer = 0;
+  const pasteSizeEl = document.getElementById("paste-size-text");
+  pasteSizeEl.addEventListener("input", () => {
+    clearTimeout(pasteSyncTimer);
+    pasteSyncTimer = setTimeout(() => {
+      applyTextToTable(pasteSizeEl.value, { silent: true, syncTextBack: false });
+    }, 320);
+  });
+  pasteSizeEl.addEventListener("paste", () => {
+    clearTimeout(pasteSyncTimer);
+    pasteSyncTimer = setTimeout(() => {
+      applyTextToTable(pasteSizeEl.value, { silent: false, syncTextBack: false });
+    }, 60);
+  });
+  document.getElementById("apply-paste-btn").addEventListener("click", () => {
+    applyTextToTable(pasteSizeEl.value, { silent: false, syncTextBack: true });
   });
   document.getElementById("run-tryon-btn").addEventListener("click", () => {
     readRowsFromTable();

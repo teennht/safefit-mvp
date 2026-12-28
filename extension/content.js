@@ -7,7 +7,7 @@
   const LABELS = { shoulder: "Vai", chest: "Ngực", waist: "Eo", highHip: "Hông", hip: "Mông", bicep: "Bắp tay", armLength: "Dài tay", thigh: "Đùi", length: "Chiều dài" };
   const EXTENDED = [["highHip", "Hông"], ["shoulder", "Vai"], ["bicep", "Bắp tay"], ["armLength", "Dài tay"], ["thigh", "Đùi"], ["legLength", "Dài chân"]];
   const CHART_ALIASES = { armLength: ["armLength", "sleeve", "sleeveLength"], highHip: ["highHip", "upperHip"], thigh: ["thigh"], bicep: ["bicep", "upperArm"] };
-  const COMFORT = { chest: [6, 18, 16], waist: [4, 12, 16], hip: [4, 12, 16], highHip: [4, 12, 16], shoulder: [0, 5, 8], length: [0, 3, 12], bicep: [2, 8, 8], thigh: [2, 10, 10], armLength: [0, 3, 8] };
+  const COMFORT = { chest: [6, 18, 16], waist: [4, 12, 16], hip: [4, 12, 16], highHip: [4, 12, 16], shoulder: [0, 5, 8], length: [-4, 4, 10], bicep: [2, 8, 8], thigh: [2, 10, 10], armLength: [0, 3, 8] };
 
   // Biến số chất liệu vải (Mục 8.3.1): ảnh hưởng biên độ cử động theo từng loại vải.
   const FABRIC_META = {
@@ -23,112 +23,237 @@
   };
 
   const GARMENT_TYPES = {
-    shirt: { kind: "top", lengthLabel: "Dài áo", lengthRatio: 0.325, ease: { chest: [18, 36, 18], shoulder: [6, 16, 10], length: [-4, 4, 10], armLength: [-3, 4, 8] } },
+    shirt: { kind: "top", lengthLabel: "Dài áo", lengthRatio: 0.36, ease: { chest: [10, 28, 16], waist: [8, 22, 16], shoulder: [2, 10, 8], length: [-5, 5, 10], armLength: [-3, 4, 8] } },
     polo: { kind: "top", lengthLabel: "Dài áo", lengthRatio: 0.42, ease: { chest: [6, 20, 16], shoulder: [0, 9, 8], length: [-5, 5, 10], armLength: null } },
-    tee: { kind: "top", lengthLabel: "Dài áo", lengthRatio: 0.39, ease: {} },
+    tee: { kind: "top", lengthLabel: "Dài áo", lengthRatio: 0.39, ease: { length: [-5, 5, 10] } },
+    jacket: { kind: "top", lengthLabel: "Dài áo", lengthRatio: 0.37, ease: { chest: [14, 34, 18], waist: [12, 30, 18], shoulder: [3, 12, 10], length: [-6, 6, 10], armLength: [-3, 5, 8] } },
     dress: { kind: "dress", lengthLabel: "Dài đầm", lengthRatio: 0.67, ease: { chest: [0, 10, 12], shoulder: [-6, 2, 8], hip: [10, 45, 20], length: [-8, 8, 12] } },
     pants: { kind: "bottom", lengthLabel: "Dài quần", lengthRatio: 0.615, ease: { waist: [0, 6, 10], hip: [4, 14, 14], thigh: [3, 14, 12], length: [-4, 6, 10] } },
     skirt: { kind: "bottom", lengthLabel: "Dài váy", lengthRatio: 0.53, ease: { waist: [-3, 5, 10], hip: [4, 16, 16], length: [-8, 8, 12] } }
   };
 
+  function stripAccents(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/gi, "d");
+  }
   const HEADER_RULES = [
-    [/lót|lining/i, "liningLength"],
-    [/đáy\s*quần|front\s*rise|\brise\b/i, "rise"],
-    [/giàng\s*quần|đũng|inseam|dài\s*trong/i, "inseam"],
-    [/rộng\s*gấu|gấu\s*quần|leg\s*opening|hem\s*width/i, "hemWidth"],
-    [/dài\s*tay|tay\s*áo|sleeve/i, "sleeve"],
-    [/dài|length|chiều\s*cao\s*sản\s*phẩm/i, "length"],
+    [/lot|lining/i, "liningLength"],
+    [/day\s*quan|front\s*rise|\brise\b/i, "rise"],
+    [/giang\s*quan|dung|inseam|dai\s*trong/i, "inseam"],
+    [/rong\s*gau|gau\s*quan|leg\s*opening|hem\s*width/i, "hemWidth"],
+    [/dai\s*tay|tay\s*ao|sleeve/i, "sleeve"],
+    [/dai|length|chieu\s*cao\s*san\s*pham/i, "length"],
     [/vai|shoulder/i, "shoulder"],
-    [/bắp\s*tay|bicep/i, "bicep"],
-    [/đùi|thigh/i, "thigh"],
-    [/rộng\s*thân|ngực|chest|bust/i, "chest"],
+    [/bap\s*tay|bicep/i, "bicep"],
+    [/dui|thigh/i, "thigh"],
+    [/rong\s*than|nguc|chest|bust/i, "chest"],
     [/eo|waist/i, "waist"],
-    [/hông|mông|hip/i, "hip"]
+    [/hong|mong|hip/i, "hip"]
   ];
-  const FLAT_HEADER = /đo\s*phẳng|flat|rộng\s*thân|½|1\/2|nửa/i;
+  const FLAT_HEADER = /do\s*phang|flat|rong\s*than|½|1\/2|nua/i;
+  const VALID_SIZE_TOKEN = /^(XXS|XS|S|M|L|XL|XXL|2XL|3XL|4XL|5XL|XXXL|2XS|F|FREE|ONESIZE|\d{1,2}(INCH|IN)?|\d{2,3}[A-Z]?)$/i;
   const CIRCUMFERENCE_KEYS = ["chest", "waist", "hip", "thigh", "highHip", "bicep"];
   const FLAT_LIMIT = { chest: 60, waist: 45, hip: 60, thigh: 40, highHip: 55, bicep: 18 };
+  const MAX_FLAT = { chest: 74, waist: 58, hip: 74, highHip: 70, thigh: 46, bicep: 24 };
 
-  function detectFabricStretch(text) {
-    const s = String(text || "").toLowerCase();
-    if (/jersey|spandex|elastane|co\s*giãn\s*(nhiều|tốt|4\s*chiều)|len\b|knit|rib|thun\s*gân|bozip/i.test(s)) return "high";
-    if (/denim|jean|linen|đũi|lụa|satin|oxford|kaki|tuyết\s*mưa|thô|không\s*co\s*giãn/i.test(s)) return "none";
-    return "medium";
+  function detectFabricStretch(nameText, descText = "") {
+    const title = String(nameText || "").toLowerCase();
+    const body = String(descText || "").toLowerCase();
+    const check = (s) => {
+      if (/jersey|spandex|elastane|modal|ex-?warm|heattech|dry-?ex|airism|chạy\s*bộ|thể\s*thao|running|active|co\s*giãn\s*(nhiều|tốt|4\s*chiều)|len\b|knit|rib|thun\s*gân|bozip/i.test(s)) return "high";
+      if (/denim|jean|linen|đũi|lụa|satin|oxford|kaki|tuyết\s*mưa|thô|không\s*co\s*giãn/i.test(s)) return "none";
+      return null;
+    };
+    const fromTitle = check(title);
+    if (fromTitle) return fromTitle;
+    if (/áo\s*thun|t-?shirt|\btee\b|polo|cotton/i.test(title)) return "medium";
+    return check(body) || "medium";
   }
 
-  function parseNumber(text) {
+  function parseRange(text) {
     const clean = String(text ?? "").replace(/,/g, ".");
     const span = clean.match(/(\d+(?:\.\d+)?)\s*[-–~]\s*(\d+(?:\.\d+)?)/);
-    if (span) return (Number(span[1]) + Number(span[2])) / 2;
+    if (span) {
+      const a = Number(span[1]), b = Number(span[2]);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      return { min: lo, max: hi, mid: (lo + hi) / 2, isRange: true };
+    }
     const one = clean.match(/\d+(?:\.\d+)?/);
-    return one ? Number(one[0]) : null;
+    if (!one) return null;
+    const v = Number(one[0]);
+    return { min: v, max: v, mid: v, isRange: false };
+  }
+  function parseNumber(text) {
+    const r = parseRange(text);
+    return r ? r.mid : null;
   }
   function normalizeSizeLabel(text) {
     const t = String(text || "").trim().toUpperCase().replace(/\s+/g, "");
     return ({ "2XL": "XXL", "XXXL": "3XL", "2XS": "XXS" })[t] || t;
   }
   function headerKey(label) {
-    for (const [pattern, key] of HEADER_RULES) if (pattern.test(label)) return key;
+    const norm = stripAccents(label);
+    for (const [pattern, key] of HEADER_RULES) if (pattern.test(norm)) return key;
     return null;
   }
-  function normalizeChart(headers, rows) {
+  function isTableVisible(table) {
+    if (!table || !table.isConnected) return false;
+    const rect = table.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 20) return false;
+    let cur = table;
+    while (cur && cur !== document.documentElement) {
+      const st = getComputedStyle(cur);
+      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity || 1) < 0.05) return false;
+      cur = cur.parentElement;
+    }
+    return true;
+  }
+  function detectTableContext(table) {
+    const scope = table.closest("[role='dialog'], .modal, [class*='modal'], [class*='size'], section, article, main") || table.parentElement || document.body;
+    let isInch = false;
+    let chartType = null;
+
+    // 1. Kiểm tra radio / nút đơn vị Inch đang được chọn trong khung bảng size
+    const checkedRadios = scope.querySelectorAll("input[type='radio']:checked");
+    for (const r of checkedRadios) {
+      const lbl = r.closest("label")?.textContent || (r.id ? scope.querySelector(`label[for="${CSS.escape(r.id)}"]`)?.textContent : "") || r.parentElement?.textContent || r.value || "";
+      if (/\binch(es)?\b/i.test(lbl) && !/\bcm\b/i.test(lbl)) isInch = true;
+    }
+    // 2. Kiểm tra tab đang mở (ví dụ MUJI/Uniqlo: "Số đo cơ thể" vs "Kích cỡ sản phẩm")
+    const activeTabs = scope.querySelectorAll("[aria-selected='true'], [role='tab'].active, [role='tab'].selected, button.active, button.selected, li.active, [class*='active'][class*='tab'], [class*='selected'][class*='tab']");
+    for (const t of activeTabs) {
+      const txt = (t.textContent || "").trim();
+      if (/số\s*đo\s*cơ\s*thể|body\s*(measurement|size)|kích\s*thước\s*cơ\s*thể/i.test(txt)) chartType = "body";
+      else if (/kích\s*cỡ\s*sản\s*phẩm|kích\s*thước\s*sản\s*phẩm|garment|product\s*size|finished\s*size/i.test(txt)) chartType = "garment";
+      if (/\binch(es)?\b/i.test(txt) && !/\bcm\b/i.test(txt)) isInch = true;
+    }
+    const capText = `${table.querySelector("caption")?.textContent || ""} ${table.previousElementSibling?.textContent || ""}`;
+    if (!chartType && /số\s*đo\s*cơ\s*thể|body\s*(measurement|size)|kích\s*thước\s*cơ\s*thể/i.test(capText)) chartType = "body";
+    if (/\binch(es)?\b|\(in\)/i.test(capText) && !/\bcm\b/i.test(capText)) isInch = true;
+    return { isInch, chartType };
+  }
+  function normalizeChart(headers, rows, opts = {}) {
+    const isInchGlobal = !!opts.isInch;
     const columns = headers.slice(1).map((label) => {
       const key = headerKey(label);
-      return { label: String(label).trim(), key, flat: FLAT_HEADER.test(label), fromCenterBack: key === "sleeve" && /giữa\s*sau|center\s*back|\bcb\b/i.test(label) };
+      const norm = stripAccents(label);
+      return {
+        label: String(label).trim(),
+        key,
+        flat: FLAT_HEADER.test(norm),
+        inch: isInchGlobal || /\binch(es)?\b|\(in\)|"/i.test(label),
+        fromCenterBack: key === "sleeve" && /giua\s*sau|center\s*back|\bcb\b/i.test(norm)
+      };
     });
-    const sizes = {}, chartRows = [];
+    const sizes = {}, ranges = {}, chartRows = [];
+    let circCells = 0, rangeCells = 0;
     for (const row of rows) {
       const size = normalizeSizeLabel(row[0]);
-      if (!size || size.length > 8) continue;
-      const out = {};
+      if (!size || size.length > 8 || !VALID_SIZE_TOKEN.test(size)) continue;
+      const out = {}, outRanges = {};
       columns.forEach((column, i) => {
-        let value = parseNumber(row[i + 1]);
-        if (!column.key || !(value > 0)) return;
-        if (CIRCUMFERENCE_KEYS.includes(column.key) && (column.flat || value < FLAT_LIMIT[column.key])) value *= 2;
-        if (column.key === "sleeve") out[column.fromCenterBack ? "sleeveCB" : "armLength"] = value;
-        else out[column.key] = value;
+        const rawCell = String(row[i + 1] ?? "").replace(/(?<=\d)[oO](?=\d|\b)/g, "0").replace(/(?<=\b)[oO](?=\d)/g, "0");
+        const parsed = parseRange(rawCell);
+        if (!column.key || !parsed || !(parsed.mid > 0)) return;
+        let { min, max, mid, isRange } = parsed;
+        const cellInch = column.inch || /"|\bin\b/i.test(rawCell);
+        if (cellInch) {
+          min *= 2.54; max *= 2.54; mid *= 2.54;
+        }
+        if (CIRCUMFERENCE_KEYS.includes(column.key)) {
+          circCells++;
+          if (isRange) rangeCells++;
+          const canDouble = column.flat ? mid < (MAX_FLAT[column.key] || 74) : (!cellInch && mid < FLAT_LIMIT[column.key]);
+          if (!isRange && opts.chartType !== "body" && canDouble) {
+            min *= 2; max *= 2; mid *= 2;
+          }
+        }
+        const roundedMid = Math.round(mid * 10) / 10;
+        const targetKey = column.key === "sleeve" ? (column.fromCenterBack ? "sleeveCB" : "armLength") : column.key;
+        out[targetKey] = roundedMid;
+        if (isRange) outRanges[targetKey] = [Math.round(min * 10) / 10, Math.round(max * 10) / 10];
       });
       if (out.sleeveCB) out.armLength = Math.round((out.sleeveCB - (out.shoulder ? out.shoulder / 2 : 22)) * 10) / 10;
       // Nếu bảng size ghi Dài giàng quần (inseam) + Đáy quần (rise) như Uniqlo, tự cộng thành tổng Dài quần chuẩn
       if (out.inseam && !out.length) {
         out.length = Math.round((out.inseam + (out.rise || 28)) * 10) / 10;
       }
-      if (Object.keys(out).length) { sizes[size] = out; chartRows.push([size, ...row.slice(1).map((v) => String(v ?? "").trim())]); }
+      if (Object.keys(out).length) {
+        sizes[size] = out;
+        if (Object.keys(outRanges).length) ranges[size] = outRanges;
+        chartRows.push([size, ...row.slice(1).map((v) => String(v ?? "").trim())]);
+      }
     }
-    return Object.keys(sizes).length ? { sizes, chart: { columns: columns.map((c) => c.label), rows: chartRows } } : null;
+    const inferredType = opts.chartType || (circCells > 0 && rangeCells >= circCells * 0.5 ? "body" : "garment");
+    return Object.keys(sizes).length
+      ? { sizes, ranges, chartType: inferredType, unit: isInchGlobal ? "inch" : "cm", chart: { columns: columns.map((c) => c.label), rows: chartRows } }
+      : null;
   }
   function parseSizeTable(table) {
     const rows = [...table.querySelectorAll("tr")].map((tr) => [...tr.children].map((cell) => cell.textContent.replace(/\s+/g, " ").trim()));
     const headIndex = rows.findIndex((cells) => cells.length > 1 && cells.slice(1).some((c) => headerKey(c)));
     if (headIndex < 0) return null;
-    return normalizeChart(rows[headIndex], rows.slice(headIndex + 1).filter((cells) => cells.length === rows[headIndex].length));
+    const ctx = detectTableContext(table);
+    return normalizeChart(rows[headIndex], rows.slice(headIndex + 1).filter((cells) => cells.length === rows[headIndex].length), ctx);
   }
   function parsePastedSizeText(rawText) {
     const lines = String(rawText || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (lines.length < 2) return null;
     const splitLine = (line) => {
-      if (line.includes("\t")) return line.split("\t").map((c) => c.trim());
+      if (line.includes("\t")) return line.split("\t").map((c) => c.trim()).filter((c, i, a) => c !== "" || i < a.length - 1);
       if (line.includes("|")) return line.split("|").map((c) => c.trim()).filter((c, i, a) => c || (i > 0 && i < a.length - 1));
       if (line.includes(",")) return line.split(",").map((c) => c.trim());
-      return line.split(/\s{2,}/).map((c) => c.trim());
+      if (/\s{2,}/.test(line)) return line.split(/\s{2,}/).map((c) => c.trim());
+      const parts = line.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2 && VALID_SIZE_TOKEN.test(normalizeSizeLabel(parts[0])) && parts.slice(1).some((p) => /\d/.test(p))) {
+        return parts;
+      }
+      return [line];
     };
     const rows = lines.map(splitLine).filter((r) => r.length >= 2);
     const headIndex = rows.findIndex((cells) => cells.slice(1).some((c) => headerKey(c)));
     if (headIndex < 0) return null;
-    return normalizeChart(rows[headIndex], rows.slice(headIndex + 1));
+    const isInch = /\b(inch|inches)\b|\(in\)/i.test(rawText);
+    const chartType = /so\s*do\s*co\s*the|body\s*(measurement|size)/i.test(stripAccents(rawText)) ? "body" : null;
+    return normalizeChart(rows[headIndex], rows.slice(headIndex + 1), { isInch, chartType });
   }
   function guessCategory(item) {
-    const text = `${item.id || ""} ${item.name || ""}`;
-    if (/polo/i.test(text)) return "polo";
-    if (/sơ\s*mi|shirt/i.test(text)) return "shirt";
-    if (/đầm|dress/i.test(text)) return "dress";
-    if (/chân\s*váy|skirt|váy/i.test(text)) return "skirt";
-    if (/quần|pants|jean|trouser/i.test(text)) return "pants";
-    return Object.values(item.sizes || {}).every((s) => !Number(s.chest) && !Number(s.shoulder)) ? "pants" : "tee";
+    const raw = `${item?.name || ""} ${item?.id || ""}`.trim();
+    const norm = stripAccents(raw).toLowerCase();
+    // 1. Ưu tiên nhận diện rõ các dòng Áo trước (tránh "Áo khoác jean" hay "Áo thun chạy bộ" bị nhận nhầm thành Quần)
+    if (/ao\s*khoac|khoac|jacket|blazer|hoodie|cardigan|coat|bomber|parka|windbreaker|chong\s*nang|gile\b/i.test(norm)) return "jacket";
+    if (/\bpolo\b/i.test(norm)) return "polo";
+    if (/ao\s*thun|ao\s*phong|t[\s-]*shirt|\btee\b|ao\s*chay\s*bo|ao\s*the\s*thao|ao\s*giu\s*nhiet|heattech|ao\s*ba\s*lo|tank\s*top|singlet|ao\s*len|sweater|sweatshirt|pullover|croptop|crop\s*top|ao\s*kieu|blouse/i.test(norm)) return "tee";
+    if (/so\s*mi|(?<![a-z])shirt\b|oxford|flannel/i.test(norm)) return "shirt";
+    if (/\bdam\b|vay\s*lien|\bdress\b|jumpsuit|maxi/i.test(norm)) return "dress";
+    if (/chan\s*vay|\bskirt\b|\bvay\b/i.test(norm)) return "skirt";
+    if (/\bquan\b|\bpants?\b|\bjeans?\b|\btrousers?\b|\bshorts?\b|\bjogger\b|\blegging\b|\bchino\b|\bculottes?\b|\bbaggy\b|\bcargo\b/i.test(norm)) return "pants";
+    if (/\bao\b|\btop\b/i.test(norm)) return "tee";
+    // 2. Chỉ suy đoán "pants" từ bảng số đo khi bảng có dòng số đo thực và không có ngực/vai mà có eo/mông/đùi
+    const sizeRows = Object.values(item?.sizes || {});
+    if (sizeRows.length > 0 && sizeRows.every((s) => !Number(s.chest) && !Number(s.shoulder) && (Number(s.waist) || Number(s.hip) || Number(s.thigh)))) {
+      return "pants";
+    }
+    return "tee";
+  }
+  function inferSleeve(name, style, armLenVal) {
+    const norm = stripAccents(name || "").toLowerCase();
+    if (/ngan\s*tay|tay\s*ngan|coc\s*tay|short\s*sleeve|ba\s*lo|sat\s*nach|sleeveless/i.test(norm)) return "short";
+    if (/dai\s*tay|tay\s*dai|long\s*sleeve|giu\s*nhiet|heattech|sweater|hoodie|cardigan|len\s*dai/i.test(norm)) return "long";
+    if (armLenVal >= 42 || style === "shirt" || style === "jacket") return "long";
+    return "short";
   }
   const typeOf = (item) => GARMENT_TYPES[item?.category] || GARMENT_TYPES[guessCategory(item || {})] || GARMENT_TYPES.tee;
 
   const CATALOG = [
+    { id: "thun1", name: "Áo Thun Cơ Bản", category: "tee", fabric: "medium", colors: [{ name: "Xanh dương", hex: "#3b69a8" }],
+      headers: ["Size", "Vai", "Ngực", "Dài áo"],
+      rows: [["XS", 40, 88, 60], ["S", 42, 94, 63], ["M", 44, 100, 66], ["L", 46, 106, 69], ["XL", 48, 112, 72], ["XXL", 50, 118, 74], ["3XL", 52, 124, 76]] },
+    { id: "khoac1", name: "Áo Khoác Cơ Bản", category: "jacket", fabric: "none", colors: [{ name: "Xám đậm", hex: "#454c57" }],
+      headers: ["Size", "Vai", "Ngực", "Dài áo", "Dài tay"],
+      rows: [["XS", 43, 100, 56, 56], ["S", 45, 106, 58, 57.5], ["M", 47, 112, 61, 59], ["L", 49, 118, 64, 60.5], ["XL", 51, 124, 67, 62], ["XXL", 53, 130, 69, 63]] },
     { id: "ao1", name: "Áo Sơ Mi Dáng Ngắn", category: "shirt", fabric: "none", colors: [{ name: "Hồng phấn", hex: "#F2C6D0" }],
       headers: ["Size", "Dài thân", "Chiều rộng vai", "Rộng thân (đo phẳng)", "Dài tay từ giữa sau"],
       rows: [["XS", 50, 47, 56, 76], ["S", 51, 48, 58, 78], ["M", 52, 49, 60, 80], ["L", 53, 50, 62, 81.5], ["XL", 54, 51.5, 65, 82.5], ["XXL", 55, 52.5, 68, 83]] },
@@ -147,9 +272,19 @@
   ].map(({ headers, rows, ...item }) => ({ ...item, ...normalizeChart(headers, rows), sample: true }));
 
   const CHART_COLUMNS = [["shoulder", "Vai"], ["chest", "Ngực"], ["waist", "Eo"], ["highHip", "Hông"], ["hip", "Mông"], ["armLength", "Dài tay"], ["thigh", "Đùi"], ["length", "Dài"]];
-  const STATUS = { fit: "Vừa vặn", close: "Hơi ôm", roomy: "Rộng / form thụng", poor: "Chật" };
-  const LENGTH_STATUS = { fit: "Vừa vặn", close: "Hơi ngắn", roomy: "Dài hơn chuẩn", poor: "Ngắn" };
-  const statusLabel = (key, status, delta) => (key === "length" || key === "armLength") && (delta < 0 || status === "roomy") ? LENGTH_STATUS[status] : STATUS[status];
+  const STATUS = { fit: "Vừa vặn", close: "Hơi ôm", roomy: "Rộng", poor: "Chật" };
+  const LENGTH_STATUS = { fit: "Vừa vặn", close: "Hơi ngắn", roomy: "Hơi dài", poor: "Ngắn" };
+  const statusLabel = (key, status, delta, comfort = null) => {
+    if ((key === "length" || key === "armLength") && (delta < 0 || status === "roomy")) return LENGTH_STATUS[status];
+    if (status === "fit" && Array.isArray(comfort) && CIRCUMFERENCE_KEYS.includes(key)) {
+      const span = Math.max(2, comfort[1] - comfort[0]);
+      const pos = (delta - comfort[0]) / span;
+      if (pos <= 0.34) return "Vừa gọn";
+      if (pos >= 0.58) return "Vừa thoải mái";
+      return "Vừa vặn";
+    }
+    return STATUS[status];
+  };
 
   function shopNameOf() {
     const brandEl = document.querySelector("[data-shop-name], .brand, meta[property='og:site_name']");
@@ -197,8 +332,8 @@
           </label>
           <label>Gu mặc
             <select class="sf-pref-select" aria-label="Sở thích mặc">
-              <option value="slim">Ôm dáng</option>
-              <option value="regular">Vừa chuẩn</option>
+              <option value="slim">Ôm gọn</option>
+              <option value="regular">Vừa vặn</option>
               <option value="relaxed">Rộng rãi</option>
             </select>
           </label>
@@ -428,9 +563,15 @@
   let journalCount = 0;
   let heatmapOn = false;
   const chosenColor = {};
+  const customColorHex = {};
   const chosenFabric = {};
   const customCharts = {};
   const customImages = {};
+  const extractedColors = {};
+  const chipColorCache = {};
+  let lastTableSignature = "";
+  let lastRenderSignature = "";
+  let lastShopColorSig = "";
   let viewPrefOverride = null;
 
   let mannequinView = null;
@@ -447,7 +588,7 @@
   }
   function currentFabric(item = product) {
     if (!item) return "medium";
-    return chosenFabric[item.id] || item.fabric || detectFabricStretch(`${item.name} ${item.desc || ""}`);
+    return chosenFabric[item.id] || item.fabric || detectFabricStretch(item.name, item.desc);
   }
   function currentPref() {
     return viewPrefOverride || profile?.fitPreference || "regular";
@@ -528,14 +669,37 @@
   function syncArContext() {
     if (!arController || !product || !selectedSize) return;
     const result = evaluate(selectedSize);
+    const sizeData = product.sizes?.[selectedSize] || {};
+    const targets = getTargets();
+    const cat = product.category || guessCategory(product);
+    const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    let fitScaleX = 1.0, fitScaleY = 1.0;
+    if (product.chartType !== "body") {
+      if (isBottomProduct(product)) {
+        const refHip = (targets.hip?.value || 94) + 8;
+        if (Number(sizeData.hip) > 0) fitScaleX = clampN(Number(sizeData.hip) / refHip, 0.84, 1.24);
+        else if (Number(sizeData.waist) > 0) fitScaleX = clampN(Number(sizeData.waist) / ((targets.waist?.value || 70) + 4), 0.84, 1.24);
+      } else {
+        const baseEase = cat === "jacket" ? 22 : cat === "shirt" ? 16 : 12;
+        const refChest = (targets.chest?.value || 86) + baseEase;
+        if (Number(sizeData.chest) > 0) fitScaleX = clampN(Number(sizeData.chest) / refChest, 0.84, 1.26);
+      }
+      if (Number(sizeData.length) > 0 && targets.length?.value > 0) {
+        fitScaleY = clampN(Number(sizeData.length) / targets.length.value, 0.78, 1.24);
+      }
+    }
+    const autoColor = product.image && extractedColors[product.image];
+    const resolvedHex = customColorHex[product.id] || colorOf(product)?.hex || autoColor || "#c5bbf5";
     arController.setProduct({
       name: product.name,
-      category: product.category || guessCategory(product),
+      category: cat,
       fabric: currentFabric(),
       size: selectedSize,
       score: result.score,
       image: product.image,
-      colorHex: colorOf(product)?.hex || "#c5bbf5",
+      colorHex: resolvedHex,
+      fitScaleX: Math.round(fitScaleX * 1000) / 1000,
+      fitScaleY: Math.round(fitScaleY * 1000) / 1000,
       parts: result.parts.filter((p) => p.value).map((p) => ({
         key: p.key,
         label: labelFor(p.key),
@@ -620,36 +784,104 @@
     };
   }
 
+  // Tự trích màu chủ đạo từ ảnh sản phẩm trên shop (tách màu nền viền trước để giữ chuẩn cả đồ trắng và đen)
+  function ensureShopProductColor(imgUrl) {
+    if (!imgUrl || imgUrl in extractedColors) return;
+    extractedColors[imgUrl] = null;
+    const sampleFromDataUrl = (src) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const w = 64, h = 80;
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const d = ctx.getImageData(0, 0, w, h).data;
+          // Lấy màu nền từ 4 góc ảnh
+          const corners = [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]].map(([cx, cy]) => {
+            const p = (cy * w + cx) * 4;
+            return [d[p], d[p + 1], d[p + 2]];
+          });
+          const bg = [0, 1, 2].map((k) => corners.reduce((s, col) => s + col[k], 0) / 4);
+          const bins = new Map();
+          for (let y = Math.floor(h * 0.28); y < Math.floor(h * 0.72); y++) {
+            for (let x = Math.floor(w * 0.25); x < Math.floor(w * 0.75); x++) {
+              const p = (y * w + x) * 4;
+              if (d[p + 3] < 150) continue;
+              const r = d[p], g = d[p + 1], b = d[p + 2];
+              // Bỏ qua màu nền trùng sát 4 góc ảnh và tông màu da người mẫu
+              const bgDist = Math.hypot(r - bg[0], g - bg[1], b - bg[2]);
+              if (bgDist < 22) continue;
+              const cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b;
+              const cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
+              if (r > 75 && r > g && g > b * 0.72 && cb >= 77 && cb <= 128 && cr >= 133 && cr <= 176) continue;
+              const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+              let entry = bins.get(key);
+              if (!entry) { entry = { n: 0, r: 0, g: 0, b: 0 }; bins.set(key, entry); }
+              entry.n++; entry.r += r; entry.g += g; entry.b += b;
+            }
+          }
+          let best = null;
+          for (const entry of bins.values()) if (!best || entry.n > best.n) best = entry;
+          if (best && best.n > 15) {
+            const hex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+            extractedColors[imgUrl] = `#${hex(best.r / best.n)}${hex(best.g / best.n)}${hex(best.b / best.n)}`;
+            if (!modal.hidden && product) renderGarmentPicker();
+            applyThreeFit();
+            syncArContext();
+          }
+        } catch { /* bỏ qua ảnh bị taint */ }
+      };
+      img.src = src;
+    };
+    if (imgUrl.startsWith("data:")) { sampleFromDataUrl(imgUrl); return; }
+    if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage && /^https:\/\//i.test(imgUrl)) {
+      chrome.runtime.sendMessage({ type: "SAFEFIT_AI_NET", op: "dataurl", url: imgUrl }, (res) => {
+        if (!chrome.runtime.lastError && res?.ok && res.dataUrl) sampleFromDataUrl(res.dataUrl);
+      });
+    } else {
+      sampleFromDataUrl(imgUrl);
+    }
+  }
+
   function buildModelParams() {
     const gender = currentGender();
     const size = product.sizes[selectedSize] || {};
     const type = typeOf(product), style = product.category || guessCategory(product);
     const num = (value) => Number(value) || 0;
     const defaultBottomHex = /jean|denim/i.test(`${product.name || ""} ${product.desc || ""}`) ? 0x4b6282 : 0x3b4248;
-    const fallbackHex = type.kind === "bottom" ? (style === "skirt" ? 0x8c5e64 : defaultBottomHex) : 0xc5bbf5;
-    const color = hexNumber(colorOf(product)?.hex, fallbackHex);
+    const defaultTopHex = style === "jacket" ? 0x454c57 : 0xc5bbf5;
+    const fallbackHex = type.kind === "bottom" ? (style === "skirt" ? 0x8c5e64 : defaultBottomHex) : defaultTopHex;
+    if (product.image && !customColorHex[product.id] && !colorOf(product)?.hex) ensureShopProductColor(product.image);
+    const autoColorHex = product.image ? extractedColors[product.image] : null;
+    const color = hexNumber(customColorHex[product.id] || colorOf(product)?.hex || autoColorHex, fallbackHex);
+    const armLenVal = num(chartValue(size, "armLength"));
     const garment = {
       kind: type.kind, style,
       shoulder: num(size.shoulder), chest: num(size.chest), waist: num(size.waist), hip: num(size.hip), length: num(size.length),
-      highHip: num(chartValue(size, "highHip")), bicep: num(chartValue(size, "bicep")), armLength: num(chartValue(size, "armLength")), thigh: num(chartValue(size, "thigh")),
-      sleeve: style === "shirt" ? "long" : "short"
+      highHip: num(chartValue(size, "highHip")), bicep: num(chartValue(size, "bicep")), armLength: armLenVal, thigh: num(chartValue(size, "thigh")),
+      sleeve: inferSleeve(product.name, style, armLenVal)
     };
     if (type.kind !== "bottom" && garment.chest) {
       if (!garment.waist) garment.waist = type.kind === "dress" ? Math.round(garment.chest * 1.04) : garment.chest;
       if (!garment.hip) garment.hip = garment.chest;
     }
+    const isStriped = /kẻ\s*ngang|sọc|stripe/i.test(product.name || "");
     return {
       gender,
       ...modelBody(gender),
       garment,
       fabric: currentFabric(),
+      striped: isStriped,
       heatmap: buildHeatmapZones(),
       bottom: modal.dataset.bottom === "skirt" ? "skirt" : "pants",
       bag: modal.dataset.bag === "true",
       colors: {
         top: type.kind === "bottom" ? 0xefeee8 : color,
-        collar: style === "polo" ? 0x3e4248 : undefined,
-        button: style === "polo" ? 0x34373c : 0xf7f3ee,
+        collar: style === "polo" ? (isStriped ? 0x3e4248 : color) : undefined,
+        button: style === "polo" && isStriped ? 0x34373c : 0xf7f3ee,
         pants: style === "pants" ? color : 0x2b3431,
         skirt: style === "skirt" ? color : 0x8c5e64
       }
@@ -679,6 +911,482 @@
     button.setAttribute("aria-expanded", String(!collapsed));
   }
 
+  function classifyColorVi(r, g, b) {
+    const rn = r / 255, gn = g / 255, bn = b / 255;
+    const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+    const l = (max + min) / 2, d = max - min;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (l >= 0.88 && s < 0.18) return "Trắng";
+    if (l <= 0.16) return "Đen";
+    if (s < 0.14) return l > 0.65 ? "Xám sáng" : l > 0.35 ? "Xám" : "Xám đậm";
+    let h = 0;
+    if (d > 0) {
+      if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+      else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+      else h = ((rn - gn) / d + 4) * 60;
+    }
+    if (h < 15 || h >= 342) return l < 0.42 ? "Đỏ đô" : l > 0.72 ? "Hồng phấn" : "Đỏ";
+    if (h < 38) return l > 0.72 ? "Kem / Be" : l < 0.38 ? "Nâu" : "Cam đất";
+    if (h < 62) return l > 0.72 ? "Vàng kem" : "Vàng";
+    if (h < 160) return l < 0.38 ? "Xanh rêu" : l > 0.72 ? "Xanh pastel" : "Xanh lá";
+    if (h < 205) return "Xanh ngọc";
+    if (h < 250) return l < 0.35 ? "Xanh navy" : l > 0.72 ? "Xanh dương nhạt" : "Xanh dương";
+    if (h < 295) return l > 0.72 ? "Tím pastel" : "Tím";
+    return l > 0.72 ? "Hồng pastel" : "Hồng";
+  }
+
+  function rgbToHex(cssColor) {
+    const m = String(cssColor || "").match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+    if (!m) return null;
+    if (m[4] !== undefined && Number(m[4]) < 0.4) return null;
+    const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+    const h = (v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0");
+    return { hex: `#${h(r)}${h(g)}${h(b)}`, r, g, b };
+  }
+
+  const NAMED_COLOR_MAP = [
+    [/off\s*white|trắng\s*kem|trắng\s*ngà|cream|ivory|natural/i, "Trắng kem", "#f3efe6"],
+    [/white|trắng/i, "Trắng", "#f4f4f2"],
+    [/black|đen/i, "Đen", "#222428"],
+    [/dark\s*gray|dark\s*grey|charcoal|anthracite|graphite|xám\s*đậm|xám\s*chì|xám\s*tiêu|than/i, "Xám đậm", "#494d54"],
+    [/light\s*gray|light\s*grey|xám\s*nhạt|xám\s*sáng/i, "Xám sáng", "#c4c6cc"],
+    [/gray|grey|xám|ghi/i, "Xám", "#8b8f97"],
+    [/wine|burgundy|maroon|đỏ\s*đô|đỏ\s*rượu/i, "Đỏ đô", "#8e2c32"],
+    [/cam\s*đất|gạch|terracotta|rust|đỏ\s*gạch/i, "Cam đất", "#c25c3c"],
+    [/\bred\b|đỏ/i, "Đỏ", "#b8352f"],
+    [/hồng\s*phấn|baby\s*pink|pastel\s*pink/i, "Hồng phấn", "#f0bfd0"],
+    [/hồng\s*đất|dusty\s*pink|mauve/i, "Hồng đất", "#c98895"],
+    [/pink|rose|hồng/i, "Hồng", "#e5a3be"],
+    [/coban|cobalt|xanh\s*bích|royal\s*blue/i, "Xanh coban", "#2453a6"],
+    [/navy|tím\s*than|xanh\s*than|xanh\s*navy|xanh\s*đen/i, "Xanh navy", "#25344f"],
+    [/xanh\s*cổ\s*vịt|teal|petrol/i, "Xanh cổ vịt", "#1e5b70"],
+    [/xanh\s*ngọc|turquoise|aqua|cyan/i, "Xanh ngọc", "#4aa6a8"],
+    [/xanh\s*da\s*trời|xanh\s*biển|sky\s*blue|light\s*blue|xanh\s*nhạt/i, "Xanh dương nhạt", "#6ea8d8"],
+    [/olive|khaki|rêu|dark\s*green|xanh\s*rêu/i, "Xanh rêu", "#495b49"],
+    [/mint|bạc\s*hà|xanh\s*bơ|sage|avocado/i, "Xanh mint", "#7fb593"],
+    [/green|xanh\s*lá/i, "Xanh lá", "#4f8d63"],
+    [/blue|denim|xanh\s*dương|xanh\s*lam|xanh\b/i, "Xanh dương", "#3b69a8"],
+    [/beige|sand|tan|\bbe\b|kem/i, "Be", "#d8c8b0"],
+    [/brown|coffee|chocolate|mocha|espresso|cà\s*phê|nâu/i, "Nâu", "#6d4c3d"],
+    [/yellow|mustard|mù\s*tạt|vàng/i, "Vàng", "#dfc05b"],
+    [/orange|coral|cam/i, "Cam", "#d97542"],
+    [/purple|lavender|violet|tím/i, "Tím", "#9882c8"]
+  ];
+
+  function colorFromName(label) {
+    const s = String(label || "").trim();
+    if (!s) return null;
+    for (const [re, viName, hex] of NAMED_COLOR_MAP) {
+      if (re.test(s)) return { name: viName, hex };
+    }
+    return null;
+  }
+
+  function extractBgImageUrl(el) {
+    const bg = getComputedStyle(el).backgroundImage || "";
+    const m = bg.match(/url\(["']?([^"')]+)["']?\)/i);
+    if (!m) return null;
+    const url = m[1];
+    if (!url || /^data:image\/svg/i.test(url)) return null;
+    try { return new URL(url, location.href).href; } catch { return url; }
+  }
+
+  function ensureChipColor(chipUrl) {
+    if (!chipUrl || chipUrl in chipColorCache) return;
+    chipColorCache[chipUrl] = null;
+    const sampleDataUrl = (src) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const w = 32, h = 32;
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const d = ctx.getImageData(8, 8, 16, 16).data;
+          const bins = new Map();
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 160) continue;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+            let e = bins.get(key);
+            if (!e) { e = { n: 0, r: 0, g: 0, b: 0 }; bins.set(key, e); }
+            e.n++; e.r += r; e.g += g; e.b += b;
+          }
+          let best = null;
+          for (const e of bins.values()) if (!best || e.n > best.n) best = e;
+          if (best && best.n > 6) {
+            const mr = Math.round(best.r / best.n), mg = Math.round(best.g / best.n), mb = Math.round(best.b / best.n);
+            const h2 = (v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0");
+            chipColorCache[chipUrl] = { hex: `#${h2(mr)}${h2(mg)}${h2(mb)}`, name: classifyColorVi(mr, mg, mb) };
+            render();
+          }
+        } catch { /* bỏ qua ảnh bị taint */ }
+      };
+      img.src = src;
+    };
+    if (chipUrl.startsWith("data:")) { sampleDataUrl(chipUrl); return; }
+    if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage && /^https?:\/\//i.test(chipUrl)) {
+      chrome.runtime.sendMessage({ type: "SAFEFIT_AI_NET", op: "dataurl", url: chipUrl }, (res) => {
+        if (!chrome.runtime.lastError && res?.ok && res.dataUrl) sampleDataUrl(res.dataUrl);
+      });
+    } else {
+      sampleDataUrl(chipUrl);
+    }
+  }
+
+  // Chuẩn hóa URL ảnh chip khi khử trùng lặp: giữ lại tham số phân biệt ảnh (như ?url=... của Next.js /_next/image trên Coolmate) và chỉ bỏ tham số kích thước
+  function normalizeChipUrlKey(rawUrl) {
+    if (!rawUrl) return "";
+    try {
+      const u = new URL(rawUrl, location.href);
+      for (const k of ["w", "width", "h", "height", "q", "quality", "imwidth", "dpr", "auto", "format"]) {
+        u.searchParams.delete(k);
+      }
+      return `${u.origin}${u.pathname}${u.search}`;
+    } catch {
+      return rawUrl;
+    }
+  }
+
+  // Tìm vùng chọn màu đa brand dựa trên text node ngữ nghĩa ("Màu sắc:", "Màu:", "Color:") -> hoạt động chung cho Uniqlo, Coolmate, MUJI, Shopee, Zara, Local Brand
+  function findSemanticColorGroup() {
+    const labelRe = /^(mau\s*sac|mau|color|colour|phan\s*loai\s*mau)\s*[:：]?\s*(.*)$/i;
+    const isVisibleEl = (node) => {
+      if (!node || !node.isConnected) return false;
+      const r = node.getBoundingClientRect();
+      if (r.width < 10 || r.height < 8) return false;
+      const st = getComputedStyle(node);
+      return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity || 1) > 0.05;
+    };
+
+    const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+    const labelHits = [];
+    const seenLabelEls = new Set();
+    let tn;
+    while ((tn = walker.nextNode())) {
+      const rawVal = (tn.nodeValue || "").replace(/\s+/g, " ").trim();
+      if (!rawVal || rawVal.length > 56) continue;
+      const normVal = stripAccents(rawVal).toLowerCase();
+      if (!labelRe.test(normVal)) continue;
+      const el = tn.parentElement;
+      if (!el || seenLabelEls.has(el)) continue;
+      if (el.closest("#safefit-widget, #safefit-tryon, header, nav, footer, script, style, noscript")) continue;
+      if (!isVisibleEl(el)) continue;
+      seenLabelEls.add(el);
+      labelHits.push({ el, rawVal });
+    }
+
+    let fallbackActiveText = "";
+    for (const { el, rawVal } of labelHits) {
+      const rect = el.getBoundingClientRect();
+      // Lấy tên màu đang chọn: từ cùng text node ("Màu sắc: Xanh Coban"), hoặc từ phần tử kế bên / cha ("<span>Màu sắc:</span><b>Xanh Coban</b>")
+      let activeText = "";
+      const afterColon = (str) => {
+        const idx = str.search(/[:：]/);
+        return idx >= 0 ? str.slice(idx + 1).replace(/^[\s-]+/, "").trim() : "";
+      };
+      activeText = afterColon(rawVal);
+      if (!activeText) {
+        const parentTxt = (el.parentElement?.textContent || "").replace(/\s+/g, " ").trim();
+        if (parentTxt.length <= 64) activeText = afterColon(parentTxt);
+      }
+      if (!activeText && el.nextElementSibling) {
+        const sibTxt = (el.nextElementSibling.textContent || "").replace(/\s+/g, " ").trim();
+        if (sibTxt && sibTxt.length <= 36 && !/^(kích\s*cỡ|size)/i.test(sibTxt)) activeText = sibTxt;
+      }
+      if (activeText && !fallbackActiveText) fallbackActiveText = activeText;
+
+      // Dò lên tối đa 4 cấp cha để tìm hàng nút/ô chọn màu nằm ngay dưới dòng "Màu sắc:"
+      let container = el.parentElement;
+      for (let depth = 0; depth < 4 && container && container !== document.body; depth++) {
+        const rawCandidates = [...container.querySelectorAll("button, label, a, [role='radio'], [role='option'], li, input[type='radio'], img, [class*='swatch' i], [class*='chip' i], div, span")];
+        const items = rawCandidates.filter((item) => {
+          if (item === el || item.contains(el)) return false;
+          if (item.closest("#safefit-widget, #safefit-tryon")) return false;
+          const r = item.getBoundingClientRect();
+          if (r.width < 12 || r.height < 12 || r.width > 120 || r.height > 64) return false;
+          // Chỉ lấy các ô nằm ngay cạnh hoặc ngay dưới dòng "Màu sắc:" (trong khoảng 140px)
+          if (r.top < rect.top - 16 || r.top > rect.bottom + 140) return false;
+          const st = getComputedStyle(item);
+          if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity || 1) < 0.08) return false;
+          const t = (item.textContent || "").replace(/\s+/g, " ").trim();
+          const hasImg = item.tagName === "IMG" || !!item.querySelector("img");
+          const hasBgImg = !!extractBgImageUrl(item);
+          // Loại bỏ nút kích cỡ (XS, S, M, L, XL, 2XL, 3XL...) & nút tăng giảm số lượng
+          if (t && /^(XXS|XS|S|M|L|XL|XXL|2XL|3XL|4XL|F|FREE|\d{1,2}(INCH)?|\+|-|−)$/i.test(t) && !hasImg && !hasBgImg) return false;
+          if (t && /bảng\s*size|gợi\s*ý|thêm\s*vào|mua\s*ngay|kích\s*cỡ/i.test(t)) return false;
+
+          const bg = rgbToHex(st.backgroundColor);
+          const hasSolidColor = !!(bg && bg.hex !== "#ffffff" && bg.hex !== "#fafafa" && bg.hex !== "#f5f5f5" && bg.hex !== "#f4f4f4");
+          if (item.tagName === "IMG") {
+            const src = item.currentSrc || item.src || "";
+            return !!(src && !/^data:image\/svg/i.test(src));
+          }
+          const isInteractive = /^(BUTTON|LABEL|A|LI|INPUT)$/.test(item.tagName) || item.getAttribute("role") === "radio" || item.getAttribute("role") === "option" || /swatch|chip/i.test(String(item.className || ""));
+          if (isInteractive) return hasImg || hasBgImg || hasSolidColor || (t.length > 0 && t.length <= 24 && !!colorFromName(t));
+          // Với <div>/<span> (Coolmate, Next.js/Tailwind...): nhận khi có ảnh chip, background-image, hoặc màu nền đặc
+          if (t.length > 24) return false;
+          return hasBgImg || hasSolidColor || (hasImg && (st.cursor === "pointer" || parseFloat(st.borderRadius) >= 4 || r.width <= 84));
+        });
+
+        // Khử trùng lặp theo vị trí hình học (mỗi ô màu chỉ giữ 1 phần tử đại diện tốt nhất: ưu tiên thẻ bấm ngoài có viền/aria-label, chứa ảnh/màu bên trong)
+        const rankItem = (it) => {
+          let score = 0;
+          if (/^(BUTTON|LABEL|A)$/.test(it.tagName) || it.getAttribute("role") === "radio") score += 4;
+          if (it.getAttribute("aria-label") || it.getAttribute("title")) score += 2;
+          if (it.tagName === "IMG" || extractBgImageUrl(it)) score += 1;
+          return score;
+        };
+        const clusters = [];
+        for (const it of items) {
+          const r = it.getBoundingClientRect();
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const existing = clusters.find((c) => Math.abs(c.cx - cx) <= 14 && Math.abs(c.cy - cy) <= 14);
+          if (!existing) {
+            clusters.push({ el: it, cx, cy, top: r.top, left: r.left, score: rankItem(it) });
+          } else if (rankItem(it) > existing.score) {
+            existing.el = it;
+            existing.score = rankItem(it);
+          }
+        }
+        clusters.sort((a, b) => (Math.abs(a.top - b.top) > 14 ? a.top - b.top : a.left - b.left));
+        if (clusters.length >= 2) {
+          const baseTop = clusters[0].top;
+          const sameGroup = clusters.filter((c) => Math.abs(c.top - baseTop) <= 88).map((c) => c.el);
+          if (sameGroup.length >= 2 && sameGroup.length <= 16) {
+            return { items: sameGroup, activeText: activeText || fallbackActiveText };
+          }
+        }
+        container = container.parentElement;
+      }
+    }
+    return { items: [], activeText: fallbackActiveText };
+  }
+
+  // Tự động quét danh sách các màu sản phẩm đang có trên trang mua sắm (Uniqlo, Coolmate, MUJI, Shopee, Zara, Local Brand...)
+  function extractPageColors() {
+    const semantic = findSemanticColorGroup();
+    const activeColorText = semantic.activeText || "";
+    const candidates = semantic.items.length
+      ? semantic.items
+      : [...document.querySelectorAll(
+          "[class*='color' i] button, [class*='color' i] label, [class*='color' i] [role='radio'], "
+          + "[class*='swatch' i], [class*='chip' i] button, [class*='chip' i] label, "
+          + "input[type='radio'][name*='color' i], [data-color]"
+        )];
+
+    const colors = [];
+    const seenKeys = new Set();
+    let activeIndex = 0;
+    let foundExplicitActive = false;
+
+    for (const el of candidates) {
+      if (colors.length >= 10) break;
+      if (el.closest("#safefit-widget, #safefit-tryon, header, nav, footer")) continue;
+      const box = el.tagName === "INPUT" ? (el.closest("label") || el.parentElement) : el;
+      if (!box) continue;
+      const rect = box.getBoundingClientRect();
+      if (rect.width < 12 || rect.height < 12 || rect.width > 130 || rect.height > 70) continue;
+
+      const labelText = (
+        el.getAttribute("aria-label")
+        || el.getAttribute("title")
+        || box.getAttribute("aria-label")
+        || box.getAttribute("title")
+        || box.querySelector("img")?.getAttribute("alt")
+        || box.textContent
+        || ""
+      ).replace(/\s+/g, " ").trim();
+
+      // Loại bỏ nút kích cỡ nếu rơi vào nhánh quét rộng
+      if (labelText && /^(XXS|XS|S|M|L|XL|XXL|2XL|3XL|F|FREE)$/i.test(labelText)) continue;
+
+      const inp = el.tagName === "INPUT" ? el : box.querySelector("input[type='radio'], input[type='checkbox']");
+      const stBox = getComputedStyle(box);
+      const stParent = box.parentElement ? getComputedStyle(box.parentElement) : null;
+      const hasRing = (st) => {
+        if (!st) return false;
+        const bw = parseFloat(st.borderWidth) || 0;
+        const bc = rgbToHex(st.borderColor);
+        const darkBorder = bw >= 1.5 && bc && (bc.r + bc.g + bc.b) / 3 < 150;
+        const ringShadow = st.boxShadow && st.boxShadow !== "none" && /0px 0px 0px [1-4]px/i.test(st.boxShadow);
+        return darkBorder || ringShadow || (parseFloat(st.outlineWidth) >= 1 && st.outlineStyle !== "none");
+      };
+      const isSelected = Boolean(
+        el.checked
+        || inp?.checked
+        || el.getAttribute("aria-checked") === "true"
+        || el.getAttribute("aria-pressed") === "true"
+        || box.getAttribute("aria-checked") === "true"
+        || box.getAttribute("aria-pressed") === "true"
+        || /\b(active|selected|checked|current)\b/i.test(`${el.className || ""} ${box.className || ""} ${box.parentElement?.className || ""}`)
+        || hasRing(stBox)
+        || hasRing(stParent)
+      );
+
+      // 1) Ưu tiên ảnh chip màu (Uniqlo, Coolmate, MUJI, Shopee...) từ <img> hoặc CSS background-image
+      const subNodes = [box, ...box.querySelectorAll("span, i, div, img")].slice(0, 8);
+      let chipImg = null;
+      for (const node of subNodes) {
+        if (node.tagName === "IMG") {
+          const s = node.currentSrc || node.src || "";
+          if (s && !/^data:image\/svg/i.test(s)) { chipImg = s; break; }
+        }
+        const bgUrl = extractBgImageUrl(node);
+        if (bgUrl) { chipImg = bgUrl; break; }
+      }
+
+      let hex = null, name = null;
+      const cleanLabel = /^\d+$/.test(labelText) ? "" : labelText;
+      if (chipImg) {
+        const cached = chipColorCache[chipImg];
+        if (cached) {
+          hex = cached.hex;
+          name = colorFromName(cleanLabel)?.name || (isSelected && activeColorText ? (colorFromName(activeColorText)?.name || activeColorText) : null) || cached.name;
+        } else {
+          ensureChipColor(chipImg);
+          const byLabel = colorFromName(cleanLabel) || (isSelected ? colorFromName(activeColorText) : null);
+          hex = byLabel?.hex || "#d8d6cf";
+          name = byLabel?.name || (isSelected && activeColorText ? activeColorText : null) || (cleanLabel && cleanLabel.length <= 24 ? cleanLabel : `Màu ${colors.length + 1}`);
+        }
+      } else {
+        // 2) Không có ảnh chip -> đọc màu nền CSS thực (ưu tiên lõi màu thật bên trong nếu nút ngoài có nền trắng làm viền ring)
+        let firstBg = null;
+        let vividBg = null;
+        for (const node of subNodes) {
+          const bg = rgbToHex(getComputedStyle(node).backgroundColor);
+          if (!bg) continue;
+          if (!firstBg) firstBg = bg;
+          if (bg.hex !== "#ffffff" && bg.hex !== "#fafafa" && bg.hex !== "#f5f5f5") {
+            vividBg = bg;
+            break;
+          }
+        }
+        const pickedBg = vividBg || firstBg;
+        if (pickedBg) {
+          const byName = colorFromName(cleanLabel) || (isSelected ? colorFromName(activeColorText) : null);
+          if (pickedBg.hex === "#ffffff" && byName && byName.hex !== "#f4f4f2") {
+            hex = byName.hex;
+            name = isSelected && activeColorText ? activeColorText : byName.name;
+          } else {
+            hex = pickedBg.hex;
+            name = (isSelected && activeColorText) ? activeColorText : (byName?.name || classifyColorVi(pickedBg.r, pickedBg.g, pickedBg.b));
+          }
+        }
+        // 3) Nút chỉ có chữ tên màu (ví dụ Shopee)
+        if (!hex) {
+          const byName = colorFromName(cleanLabel);
+          if (byName) { hex = byName.hex; name = byName.name; }
+        }
+      }
+
+      if (!hex || !name) continue;
+      // Chuẩn hóa khóa khử trùng lặp: giữ tham số phân biệt ảnh (như ?url= của Next.js /_next/image) để không gộp nhầm nhiều màu thành 1
+      const chipPath = chipImg ? normalizeChipUrlKey(chipImg) : "";
+      const dedupeKey = chipPath ? `img:${chipPath}` : `col:${hex.toLowerCase()}|${name}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+
+      if (isSelected) {
+        activeIndex = colors.length;
+        foundExplicitActive = true;
+      }
+      colors.push({ name, hex, chipImg });
+    }
+
+    // Nếu không bắt được trạng thái checked qua CSS nhưng có dòng "Màu sắc: 68 BLUE" / "Màu sắc: Nâu", đối chiếu tên màu đang chọn
+    if (!foundExplicitActive && activeColorText && colors.length) {
+      const targetColor = colorFromName(activeColorText);
+      const normActive = stripAccents(activeColorText).toLowerCase();
+      const idx = colors.findIndex((c) => {
+        const cn = stripAccents(c.name).toLowerCase();
+        return (targetColor && c.name === targetColor.name) || normActive.includes(cn) || cn.includes(normActive);
+      });
+      if (idx >= 0) activeIndex = idx;
+    }
+
+    // Nếu trang có dòng "Màu sắc: Xanh Coban" mà chưa quét ra nút màu nào, tạo ít nhất 1 màu đúng theo tên
+    if (!colors.length && activeColorText) {
+      const byActive = colorFromName(activeColorText);
+      if (byActive) colors.push({ name: activeColorText, hex: byActive.hex });
+    }
+
+    return { colors, activeIndex, activeColorText };
+  }
+
+  function extractProductDesc() {
+    const selectors = [
+      "[itemprop='description']",
+      "[class*='description' i]",
+      "[class*='detail' i]",
+      "[class*='material' i]",
+      "[class*='composition' i]",
+      "[class*='fabric' i]"
+    ];
+    for (const sel of selectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (el.closest("#safefit-widget, #safefit-tryon, header, nav, footer")) continue;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (txt.length >= 20 && txt.length <= 2000) return txt.slice(0, 600);
+      }
+    }
+    return "";
+  }
+
+  function extractPageSizeChartImage() {
+    const sizeImgRe = /size[-_\s]?chart|bang[-_\s]?size|kich[-_\s]?co|thong[-_\s]?so|huong[-_\s]?dan[-_\s]?(chon[-_\s]?)?size|measurement/i;
+    for (const img of document.querySelectorAll("img")) {
+      if (img.closest("#safefit-widget, #safefit-tryon, header, nav, footer")) continue;
+      const src = img.currentSrc || img.src || "";
+      if (!src || /^data:image\/svg/i.test(src)) continue;
+      const hint = stripAccents(`${img.alt || ""} ${img.title || ""} ${src}`);
+      if (!sizeImgRe.test(hint)) continue;
+      const w = Math.max(img.naturalWidth || 0, img.getBoundingClientRect().width || 0);
+      if (w >= 200) return src;
+    }
+    return null;
+  }
+
+  function extractPageAvailableSizes() {
+    const foundSizes = [];
+    const seen = new Set();
+    const sizeLabelRe = /^(kích\s*cỡ|kích\s*thước|size)\s*[:：]?/i;
+    const nodes = document.querySelectorAll("div, span, p, dt, label, h2, h3, h4, strong");
+    for (const el of nodes) {
+      if (el.closest("#safefit-widget, #safefit-tryon, header, nav, footer")) continue;
+      if (el.children.length > 3) continue;
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (!txt || txt.length > 40 || !sizeLabelRe.test(txt)) continue;
+      let container = el.parentElement;
+      for (let d = 0; d < 3 && container && container !== document.body; d++) {
+        const btns = [...container.querySelectorAll("button, label, a, [role='radio'], li")];
+        for (const b of btns) {
+          if (b === el || b.contains(el) || el.contains(b)) continue;
+          const t = normalizeSizeLabel((b.textContent || "").trim());
+          if (t && /^(XXS|XS|S|M|L|XL|XXL|3XL|\d{2}(INCH)?)$/i.test(t) && !seen.has(t)) {
+            seen.add(t);
+            foundSizes.push(t);
+          }
+        }
+        if (foundSizes.length >= 2) return foundSizes;
+        container = container.parentElement;
+      }
+    }
+    return foundSizes;
+  }
+
+  function parseRoleTable(tableEl) {
+    const rowEls = [...tableEl.querySelectorAll("[role='row']")];
+    if (rowEls.length < 3) return null;
+    const rows = rowEls.map((r) => [...r.querySelectorAll("[role='columnheader'], [role='rowheader'], [role='cell']")].map((c) => c.textContent.replace(/\s+/g, " ").trim()));
+    const headIndex = rows.findIndex((cells) => cells.length > 1 && cells.slice(1).some((c) => headerKey(c)));
+    if (headIndex < 0) return null;
+    const ctx = detectTableContext(tableEl);
+    return normalizeChart(rows[headIndex], rows.slice(headIndex + 1).filter((cells) => cells.length === rows[headIndex].length), ctx);
+  }
+
   function extractPageProduct() {
     let title = "";
     const h1 = [...document.querySelectorAll("h1")].find((el) => !el.closest("#safefit-widget, #safefit-tryon") && el.textContent.trim().length > 2);
@@ -689,42 +1397,50 @@
     title = title.replace(/\s*[|·•–—-]\s*[^|·•–—-]{2,40}$/, "").trim().slice(0, 56);
 
     let image = null;
-    for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
-      try {
-        const raw = JSON.parse(s.textContent || "");
-        const arr = Array.isArray(raw) ? raw : [raw];
-        for (const item of arr) {
-          const t = String(item?.["@type"] || "");
-          if (/Product/i.test(t) && item.image) {
-            const first = Array.isArray(item.image) ? item.image[0] : item.image;
-            const url = typeof first === "string" ? first : first?.url;
-            if (url && /^https?:\/\//i.test(url)) { image = url; break; }
+    // Ưu tiên ảnh sản phẩm lớn đang hiển thị trực tiếp ở vùng thư viện ảnh chính (tự đổi theo màu đang chọn)
+    let bestScore = 0;
+    for (const img of document.querySelectorAll("img")) {
+      if (img.closest("#safefit-widget, #safefit-tryon, header, nav, footer, [role='dialog'], .modal, [class*='modal']")) continue;
+      const st = getComputedStyle(img);
+      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity || 1) < 0.1) continue;
+      const rect = img.getBoundingClientRect();
+      if (rect.width < 150 || rect.height < 160) continue;
+      if (rect.bottom < 0 || rect.top > window.innerHeight * 2.2) continue;
+      const ratio = rect.width / rect.height;
+      if (ratio > 1.75 || ratio < 0.35) continue;
+      const src = img.currentSrc || img.src || "";
+      if (!src || /^data:image\/svg/i.test(src) || /logo|icon|banner|badge|avatar|size.?chart/i.test(src)) continue;
+      const inViewBoost = rect.top >= -40 && rect.top < window.innerHeight * 0.9 ? 1.5 : 1.0;
+      const leftGalleryBoost = rect.left < window.innerWidth * 0.55 ? 1.25 : 1.0;
+      const area = rect.width * rect.height * inViewBoost * leftGalleryBoost;
+      if (area > bestScore) { bestScore = area; image = src; }
+    }
+    if (!image) {
+      for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+        try {
+          const raw = JSON.parse(s.textContent || "");
+          const arr = Array.isArray(raw) ? raw : [raw];
+          for (const item of arr) {
+            const t = String(item?.["@type"] || "");
+            if (/Product/i.test(t) && item.image) {
+              const first = Array.isArray(item.image) ? item.image[0] : item.image;
+              const url = typeof first === "string" ? first : first?.url;
+              if (url && /^https?:\/\//i.test(url)) { image = url; break; }
+            }
           }
-        }
-        if (image) break;
-      } catch { /* bỏ qua JSON-LD lỗi */ }
+          if (image) break;
+        } catch { /* bỏ qua JSON-LD lỗi */ }
+      }
     }
     if (!image) {
       const og = document.querySelector('meta[property="og:image"]')?.content || document.querySelector('meta[name="twitter:image"]')?.content;
       if (og && /^https?:\/\//i.test(og)) image = og;
     }
-    if (!image) {
-      let bestScore = 0;
-      for (const img of document.querySelectorAll("img")) {
-        if (img.closest("#safefit-widget, #safefit-tryon, header, nav, footer")) continue;
-        const rect = img.getBoundingClientRect();
-        const w = Math.max(rect.width, img.naturalWidth || 0);
-        const h = Math.max(rect.height, img.naturalHeight || 0);
-        if (w < 180 || h < 200) continue;
-        const ratio = w / h;
-        if (ratio > 1.85 || ratio < 0.35) continue;
-        const src = img.currentSrc || img.src || "";
-        if (!src || /^data:image\/svg/i.test(src)) continue;
-        const area = w * h;
-        if (area > bestScore) { bestScore = area; image = src; }
-      }
-    }
-    return { title, image };
+    const { colors, activeIndex, activeColorText } = extractPageColors();
+    const desc = extractProductDesc();
+    const sizeChartImg = extractPageSizeChartImage();
+    const availableSizes = extractPageAvailableSizes();
+    return { title, image, colors, colorIndex: activeIndex, activeColorText, desc, sizeChartImg, availableSizes };
   }
 
   function findProducts() {
@@ -767,34 +1483,69 @@
     }
     const pageMeta = !found.length ? extractPageProduct() : null;
     if (!found.length) {
-      document.querySelectorAll("table").forEach((table, i) => {
+      const visibleEntries = [];
+      const hiddenEntries = [];
+      const genericModalTitle = /^(hướng dẫn|bảng\s*size|kích\s*cỡ|size\s*(guide|chart)|đo\s*kích)/i;
+      const tableCandidates = [
+        ...[...document.querySelectorAll("table")].map((el) => ({ el, isRole: false })),
+        ...[...document.querySelectorAll("[role='table']")].map((el) => ({ el, isRole: true }))
+      ];
+      tableCandidates.forEach(({ el: table, isRole }, i) => {
         if (table.closest("#safefit-widget, #safefit-tryon")) return;
-        const parsed = parseSizeTable(table);
+        const parsed = isRole ? parseRoleTable(table) : parseSizeTable(table);
         if (!parsed || Object.keys(parsed.sizes).length < 2) return;
-        const heading = table.closest("section, article, main, body")?.querySelector("h1, h2, h3")?.textContent?.trim() || pageMeta?.title || document.title || `Sản phẩm ${i + 1}`;
-        push({
+        const rawHeading = table.closest("section, article, main, body")?.querySelector("h1, h2, h3")?.textContent?.trim() || "";
+        const titleCandidate = (!rawHeading || genericModalTitle.test(rawHeading)) ? (pageMeta?.title || document.title) : rawHeading;
+        const entry = {
           id: `table-${i}`,
-          name: heading.slice(0, 60),
-          desc: document.body.innerText.slice(0, 500),
+          name: (titleCandidate || `Sản phẩm ${i + 1}`).slice(0, 60),
+          desc: pageMeta?.desc || "",
           image: pageMeta?.image || null,
+          colors: pageMeta?.colors?.length ? pageMeta.colors : undefined,
+          colorIndex: pageMeta?.colorIndex || 0,
+          activeColorText: pageMeta?.activeColorText || "",
+          sizeChartImg: pageMeta?.sizeChartImg || null,
           ...parsed
-        });
+        };
+        if (isTableVisible(table)) visibleEntries.push(entry);
+        else hiddenEntries.push(entry);
       });
+      const chosenTables = visibleEntries.length ? visibleEntries : hiddenEntries;
+      for (const entry of chosenTables) push(entry);
     }
     if (!found.length) {
-      if (pageMeta?.image) {
-        const guessedCat = guessCategory({ name: pageMeta.title, desc: document.body.innerText.slice(0, 400) });
-        const template = CATALOG.find((c) => c.category === guessedCat) || CATALOG[0];
-        push({
-          ...template,
-          id: "page-live-product",
-          name: pageMeta.title || "Sản phẩm trên trang này",
-          image: pageMeta.image,
-          category: guessedCat,
-          sample: true
-        });
+      // Chỉ hiển thị duy nhất sản phẩm trên trang mua sắm đang xem (ẩn toàn bộ các bản thử mẫu khỏi danh sách)
+      const guessedCat = guessCategory({ name: pageMeta?.title || document.title, desc: pageMeta?.desc || "" });
+      const template = CATALOG.find((c) => c.category === guessedCat) || CATALOG[0];
+      let refSizes = template.sizes;
+      let refChart = template.chart;
+      if (pageMeta?.availableSizes?.length >= 2) {
+        const filteredSizes = {};
+        for (const sz of pageMeta.availableSizes) {
+          if (template.sizes[sz]) filteredSizes[sz] = template.sizes[sz];
+        }
+        if (Object.keys(filteredSizes).length >= 2) {
+          refSizes = filteredSizes;
+          refChart = template.chart
+            ? { columns: template.chart.columns, rows: template.chart.rows.filter((r) => filteredSizes[normalizeSizeLabel(r[0])]) }
+            : null;
+        }
       }
-      for (const it of CATALOG) push(it);
+      push({
+        id: "page-live-product",
+        name: pageMeta?.title || document.title?.slice(0, 56) || "Sản phẩm trên trang này",
+        desc: pageMeta?.desc || "",
+        image: pageMeta?.image || null,
+        colors: pageMeta?.colors?.length ? pageMeta.colors : undefined,
+        colorIndex: pageMeta?.colorIndex || 0,
+        activeColorText: pageMeta?.activeColorText || "",
+        sizeChartImg: pageMeta?.sizeChartImg || null,
+        imageChartOnly: !!pageMeta?.sizeChartImg,
+        category: guessedCat,
+        sizes: refSizes,
+        chart: refChart,
+        sample: true
+      });
     }
     return found;
   }
@@ -805,9 +1556,17 @@
   const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
   function renderGarmentPicker() {
-    const srcTag = product.customChart ? "· bảng size đã tinh chỉnh" : product.imageChartOnly ? "· bảng size dạng ảnh (bấm quét/sửa)" : product.sample ? "· bảng size mẫu" : "";
+    const srcTag = product.customChart
+      ? "· bảng size đã nhập"
+      : product.imageChartOnly
+        ? "· thấy ảnh bảng size (bấm Nhập / sửa để tự đọc)"
+        : product.sample
+          ? "· bảng tham khảo (mở bảng size shop để đọc số đo thật)"
+          : "";
     modal.querySelector(".sf-garment-source").textContent = srcTag;
-    modal.querySelector(".sf-garment-options").innerHTML = products.map((item) => {
+    const gHost = modal.querySelector(".sf-garment-options");
+    gHost.classList.toggle("single", products.length <= 1);
+    gHost.innerHTML = products.map((item) => {
       const active = item.id === product.id;
       const sizes = sizesOf(item);
       const swatch = colorOf(item)?.hex || "#7fa889";
@@ -815,12 +1574,23 @@
       return `<button type="button" class="sf-garment${active ? " active" : ""}" data-product-id="${escapeHtml(item.id)}" aria-pressed="${active}" title="${escapeHtml(item.name)}"><span class="sf-garment-thumb" style="background:${escapeHtml(swatch)}">${thumb}</span><span class="sf-garment-text"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(sizes.length > 1 ? `${sizes[0]} đến ${sizes[sizes.length - 1]}` : sizes[0] || "")}</small></span></button>`;
     }).join("");
     const colorHost = modal.querySelector(".sf-color-options");
-    const colors = product.colors || [];
-    colorHost.hidden = colors.length < 2;
-    colorHost.innerHTML = colors.length < 2 ? "" : `<span>Màu</span>${colors.map((c, i) => {
-      const active = i === colorIndexOf(product);
-      return `<button type="button" class="sf-color${active ? " active" : ""}" data-color-index="${i}" aria-pressed="${active}"><i style="background:${escapeHtml(c.hex)}"></i>${escapeHtml(c.name)}</button>`;
-    }).join("")}`;
+    const detectedHex = product.image ? extractedColors[product.image] : null;
+    const baseColors = product.colors?.length
+      ? product.colors
+      : (detectedHex ? [{ name: "Màu sản phẩm", hex: detectedHex }] : []);
+    const activeCustomHex = customColorHex[product.id];
+    const activeCol = colorOf(product);
+    const activeName = activeCustomHex ? "Màu tùy chọn" : (activeCol?.name || product.activeColorText || "Màu sản phẩm");
+    const pickerValue = activeCustomHex || activeCol?.hex || detectedHex || "#c5bbf5";
+    colorHost.hidden = false;
+    const countText = baseColors.length > 1 ? ` <small>(${baseColors.length} màu)</small>` : "";
+    const heatHint = heatmapOn ? `<span class="sf-color-heat-note">Đang hiện Vùng ôm rộng</span>` : "";
+    const dotsHtml = baseColors.map((c, i) => {
+      const active = !activeCustomHex && i === colorIndexOf(product);
+      const chipBg = c.chipImg ? `;background-image:url('${escapeHtml(c.chipImg)}')` : "";
+      return `<button type="button" class="sf-swatch${active ? " active" : ""}" data-color-index="${i}" aria-pressed="${active}" title="${escapeHtml(c.name)}" aria-label="Chọn màu ${escapeHtml(c.name)}" style="background-color:${escapeHtml(c.hex)}${chipBg}"></button>`;
+    }).join("");
+    colorHost.innerHTML = `<div class="sf-color-head"><span>Màu sắc: <b>${escapeHtml(activeName)}</b>${countText}</span>${heatHint}</div><div class="sf-swatch-row">${dotsHtml}<label class="sf-color-picker" title="Chọn màu bất kỳ cho người mẫu 3D"><input type="color" class="sf-custom-color" value="${escapeHtml(pickerValue)}"><span>Màu khác</span></label></div>`;
     const sizes = sizesOf(product);
     let head, body;
     if (product.chart) {
@@ -832,12 +1602,20 @@
       head = cols.map(([, label]) => `<th>${label}</th>`).join("");
       body = (size) => cols.map(([key]) => `<td>${chartValue(product.sizes[size], key) || "..."}</td>`).join("");
     }
-    modal.querySelector(".sf-chart").innerHTML = `<thead><tr><th>Size</th>${head}</tr></thead><tbody>${sizes.map((size) => `<tr data-chart-size="${escapeHtml(size)}" class="${size === selectedSize ? "active" : ""}" tabindex="0" aria-selected="${size === selectedSize}"><th>${escapeHtml(size)}</th>${body(size)}</tr>`).join("")}</tbody>`;
+    const bestObj = bestSize();
+    const bestSizeName = Number.isFinite(bestObj?.score) ? bestObj.size : null;
+    modal.querySelector(".sf-chart").innerHTML = `<thead><tr><th>Size</th>${head}</tr></thead><tbody>${sizes.map((size) => `<tr data-chart-size="${escapeHtml(size)}" class="${size === selectedSize ? "active" : ""}${size === bestSizeName ? " best" : ""}" tabindex="0" aria-selected="${size === selectedSize}"><th>${escapeHtml(size)}</th>${body(size)}</tr>`).join("")}</tbody>`;
   }
 
   function estimateChest(height, weight) { return height && weight ? Math.round(0.48 * height + 0.12 * weight + 1) : null; }
   function estimateShoulder(height, gender = "female") { return height ? Math.round(Number(height) * (gender === "male" ? 0.25 : 0.23)) : null; }
-  function targetLength(height, item) { return height ? Math.round(height * typeOf(item).lengthRatio) : null; }
+  function targetLength(height, item) {
+    if (!height) return null;
+    const type = typeOf(item);
+    const isCropped = type.kind === "top" && /dáng\s*ngắn|mini|crop/i.test(String(item?.name || ""));
+    const ratio = isCropped ? Math.min(type.lengthRatio, 0.33) : type.lengthRatio;
+    return Math.round(height * ratio);
+  }
 
   // Độ cử động kết hợp loại trang phục + biến số chất liệu vải + gu mặc cá nhân.
   function comfortFor(key, item = product) {
@@ -923,17 +1701,60 @@
     };
   }
 
-  function compare(key, garment, body) {
+  function compare(key, garment, body, range = null) {
     const dimension = Number(garment);
     if (!Number.isFinite(dimension) || dimension <= 0 || !body) return null;
-    const delta = dimension - Number(body);
+    const bVal = Number(body);
+    const isBodyChart = product?.chartType === "body" || (Array.isArray(range) && range.length === 2);
+
+    if (isBodyChart && (CIRCUMFERENCE_KEYS.includes(key) || Array.isArray(range))) {
+      const pref = currentPref();
+      const fab = currentFabric();
+      const prefShift = pref === "slim" ? -1.5 : pref === "relaxed" ? 2.0 : 0;
+      const fabShift = fab === "none" ? 0.5 : fab === "high" ? -0.5 : 0;
+      const target = bVal + (CIRCUMFERENCE_KEYS.includes(key) ? prefShift + fabShift : 0);
+      const lo = Array.isArray(range) ? range[0] : dimension - 3;
+      const hi = Array.isArray(range) ? range[1] : dimension + 3;
+      const mid = (lo + hi) / 2;
+      const hw = Math.max(2, (hi - lo) / 2);
+      const delta = Math.round((mid - bVal) * 10) / 10;
+      if (target >= lo && target <= hi) {
+        const centerRatio = Math.abs(target - mid) / hw;
+        return { status: "fit", score: Math.round(100 - centerRatio * 4), delta, dist: Math.abs(target - mid) * 0.25, bodyChart: true, range: [lo, hi] };
+      }
+      if (target > hi) {
+        const over = target - hi;
+        const status = over <= 3 ? "close" : "poor";
+        const score = Math.max(8, Math.round(92 / (1 + Math.pow(over / 7, 1.35))));
+        return { status, score, delta, dist: over, bodyChart: true, range: [lo, hi] };
+      }
+      const under = lo - target;
+      const status = under <= 2 ? "fit" : "roomy";
+      const score = Math.max(12, Math.round(94 / (1 + Math.pow(under / 9, 1.3))));
+      return { status, score, delta, dist: under, bodyChart: true, range: [lo, hi] };
+    }
+
+    const delta = dimension - bVal;
     const comfort = comfortFor(key);
     if (!comfort) return null;
     const status = fitStatus(key, delta);
     const [lowerComfort, upperComfort, tolerance] = comfort;
-    const distance = delta < lowerComfort ? lowerComfort - delta : delta > upperComfort ? delta - upperComfort : 0;
-    const score = Math.max(25, Math.round(100 - Math.min(75, distance / tolerance * 55)));
-    return { status, score, delta };
+    const span = Math.max(2, upperComfort - lowerComfort);
+    const pref = currentPref();
+    const prefAnchor = pref === "slim" ? 0.22 : pref === "relaxed" ? 0.74 : 0.5;
+    const ideal = lowerComfort + span * prefAnchor;
+    let distance = 0;
+    let score = 100;
+    if (delta >= lowerComfort && delta <= upperComfort) {
+      const idealOffset = Math.abs(delta - ideal);
+      const maxSide = Math.max(ideal - lowerComfort, upperComfort - ideal, 1);
+      score = Math.round(100 - (idealOffset / maxSide) * 12);
+      distance = idealOffset * 0.25;
+    } else {
+      distance = delta < lowerComfort ? lowerComfort - delta : delta - upperComfort;
+      score = Math.max(8, Math.round(88 / (1 + Math.pow(distance / tolerance, 1.35) * 0.85)));
+    }
+    return { status, score, delta, dist: distance, comfort };
   }
 
   function fitStatus(key, delta) {
@@ -953,16 +1774,74 @@
 
   function evaluate(size) {
     const garment = product.sizes[size] || {};
+    const sizeRanges = product.ranges?.[size] || {};
     const targets = getTargets();
-    const parts = relevantKeys(garment).map((key) => ({ key, value: compare(key, chartValue(garment, key), targets[key]?.value), estimated: !!targets[key]?.estimated }));
+    const parts = relevantKeys(garment).map((key) => ({ key, value: compare(key, chartValue(garment, key), targets[key]?.value, sizeRanges[key] || null), estimated: !!targets[key]?.estimated }));
     const ringPriority = profile?.measurements?.chest && profile?.measurements?.waist && profile?.measurements?.hip;
     const measurable = parts.filter((part) => part.value && (!ringPriority || ["chest", "waist", "hip"].includes(part.key) || !part.estimated));
     const inputCount = [profile?.measurements?.chest, profile?.measurements?.waist, profile?.measurements?.hip, profile?.height, profile?.weight, profile?.usualSize].filter(Boolean).length;
-    return { score: inputCount >= 2 && measurable.length >= 1 ? Math.round(measurable.reduce((sum, part) => sum + part.value.score, 0) / measurable.length) : null, parts, measurable };
+    const score = inputCount >= 2 && measurable.length >= 1 ? Math.round(measurable.reduce((sum, part) => sum + part.value.score, 0) / measurable.length) : null;
+    const avgDist = measurable.length ? measurable.reduce((sum, part) => sum + (part.value.dist ?? 0), 0) / measurable.length : Infinity;
+    const tightCount = measurable.filter((part) => part.value.status === "poor").length;
+    return { score, avgDist, tightCount, parts, measurable };
+  }
+
+  function rankAllSizes() {
+    return sizesOf(product)
+      .map((size) => ({ size, ...evaluate(size) }))
+      .sort((a, b) => {
+        const scoreDiff = (b.score || 0) - (a.score || 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        const distDiff = (a.avgDist ?? Infinity) - (b.avgDist ?? Infinity);
+        if (Math.abs(distDiff) > 0.05) return distDiff;
+        return (a.tightCount || 0) - (b.tightCount || 0);
+      });
   }
 
   function bestSize() {
-    return sizesOf(product).map((size) => ({ size, ...evaluate(size) })).sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+    return rankAllSizes()[0];
+  }
+
+  function buildExtensionFitSummary(sizeName, currentEval, rankedList) {
+    const best = rankedList?.[0];
+    if (!currentEval || currentEval.score == null || !best || best.score == null) {
+      return "Hãy bổ sung thêm thông số bên dưới";
+    }
+    const prefName = PREF_META[currentPref()].label.toLowerCase();
+    const allSizes = sizesOf(product);
+    const curIdx = allSizes.indexOf(sizeName);
+    const bestIdx = allSizes.indexOf(best.size);
+    const mainPart = currentEval.parts.find((p) => p.value && ["chest", "waist", "hip"].includes(p.key))
+      || currentEval.parts.find((p) => p.value);
+    const mainDetail = mainPart?.value
+      ? (mainPart.value.bodyChart && Array.isArray(mainPart.value.range)
+        ? `${labelFor(mainPart.key).toLowerCase()} chuẩn khoảng ${mainPart.value.range[0]} đến ${mainPart.value.range[1]} cm`
+        : mainPart.value.delta >= 0
+          ? `${labelFor(mainPart.key).toLowerCase()} dư ${mainPart.value.delta.toFixed(1)} cm`
+          : `${labelFor(mainPart.key).toLowerCase()} nhỏ hơn ${Math.abs(mainPart.value.delta).toFixed(1)} cm`)
+      : "";
+    const tightParts = currentEval.parts.filter((p) => p.value?.status === "poor" && !["length", "armLength"].includes(p.key));
+
+    if (sizeName === best.size) {
+      let msg = `Khớp nhất gu ${prefName}${mainDetail ? ` (${mainDetail})` : ""}.`;
+      const alt = rankedList[1];
+      if (alt && alt.score >= 85 && alt.size !== best.size) {
+        const altIdx = allSizes.indexOf(alt.size);
+        if (altIdx > bestIdx) msg += ` Thích thoải mái hơn xem Size ${alt.size} (${alt.score}%).`;
+        else if (altIdx >= 0 && altIdx < bestIdx) msg += ` Thích ôm sát hơn xem Size ${alt.size} (${alt.score}%).`;
+      }
+      return msg;
+    }
+    if (tightParts.length) {
+      const names = tightParts.map((p) => labelFor(p.key).toLowerCase()).join(", ");
+      return `Size ${sizeName} bị chật ở ${names}. Nên lên Size ${best.size} (${best.score}%) đúng gu ${prefName}.`;
+    }
+    if (curIdx > bestIdx) {
+      return currentEval.score >= 85
+        ? `Size ${sizeName} mặc vừa nhưng thoải mái hơn gu ${prefName}${mainDetail ? ` (${mainDetail})` : ""}. Size ${best.size} (${best.score}%) sát gu hơn.`
+        : `Size ${sizeName} hơi rộng so với gu ${prefName}. Nên xuống Size ${best.size} (${best.score}%).`;
+    }
+    return `Size ${sizeName} ôm sát hơn gu ${prefName}${mainDetail ? ` (${mainDetail})` : ""}. Size ${best.size} (${best.score}%) cân đối hơn.`;
   }
 
   function render() {
@@ -976,7 +1855,8 @@
       $(".sf-insufficient").hidden = true;
       return;
     }
-    const best = bestSize();
+    const ranked = rankAllSizes();
+    const best = ranked[0];
     const availableInputs = [profile.measurements?.chest, profile.measurements?.waist, profile.measurements?.hip, profile.height, profile.weight, profile.usualSize].filter(Boolean).length;
     const enoughData = availableInputs >= 2;
     if (!best) {
@@ -987,13 +1867,33 @@
       $(".sf-insufficient").innerHTML = `<strong>Chưa đủ thông tin để chấm điểm</strong><p>Hãy điền thêm thông tin để SafeFit đưa ra kết quả chính xác hơn nhé!</p><button class="sf-primary sf-open-dashboard" data-dash-tab="profile" type="button">Bổ sung số đo trên Web SafeFit ↗</button>`;
       return;
     }
+    const shopColorSig = `${product.activeColorText || ""}|${product.colorIndex ?? 0}|${product.colors?.length || 0}`;
+    if (lastShopColorSig && shopColorSig !== lastShopColorSig) {
+      delete chosenColor[product.id];
+      delete customColorHex[product.id];
+    }
+    lastShopColorSig = shopColorSig;
+    const sig = `${product.id}|${product.chartType || ""}|${product.unit || ""}|${JSON.stringify(product.sizes)}`;
+    if (sig !== lastTableSignature) {
+      lastTableSignature = sig;
+      selectedSize = null;
+    }
+    lastRenderSignature = `${sig}|${product.image || ""}|${shopColorSig}`;
     const hasScore = enoughData && Number.isFinite(best.score);
     $(".sf-insufficient").hidden = true;
     if (!product.sizes[selectedSize]) selectedSize = best.size || sizesOf(product)[0];
     $(".sf-empty").hidden = true;
     $(".sf-result").hidden = false;
     const colorName = product.colors?.length > 1 ? ` · ${colorOf(product)?.name}` : "";
-    const chartBadge = product.customChart ? " · bảng tùy chỉnh" : product.imageChartOnly ? " · bảng size ảnh" : product.sample ? " · bảng size mẫu" : "";
+    const chartBadge = product.customChart
+      ? " · bảng tùy chỉnh"
+      : product.imageChartOnly
+        ? " · bảng size ảnh"
+        : product.sample
+          ? " · bảng size mẫu"
+          : product.chartType === "body"
+            ? " · bảng số đo cơ thể"
+            : "";
     $(".sf-product").textContent = `${product.name}${colorName}${chartBadge}`;
     $(".sf-fabric-select").value = currentFabric();
     $(".sf-pref-select").value = currentPref();
@@ -1015,10 +1915,9 @@
       button.setAttribute("aria-pressed", String(active));
     });
     $(".sf-score").textContent = hasScore ? `Độ vừa vặn ${selectedResult.score}%` : "Chưa đủ số đo để chấm điểm";
-    const prefText = PREF_META[currentPref()].label.toLowerCase();
-    $(".sf-suggestion").textContent = hasScore ? `Gợi ý tối ưu (${prefText}): size ${best.size} · ${best.score}%` : "Hãy bổ sung thêm thông số bên dưới";
-    $(".sf-sizes").innerHTML = sizesOf(product).map((size) => `<button type="button" class="sf-size ${size === selectedSize ? "active" : ""}" data-size="${size}" aria-pressed="${size === selectedSize}">${size}</button>`).join("");
-    $(".sf-map").innerHTML = selectedResult.parts.map(({ key, value, estimated }) => `<div class="sf-map-row"><span class="sf-map-name"${estimated ? ' title="Ước tính"' : ""}>${estimated ? "≈ " : ""}${labelFor(key)}</span><span class="sf-meter"><i class="${value?.status || "na"}" style="width:${value ? Math.max(12, value.score) : 0}%"></i></span><span class="sf-status ${value?.status || "na"}">${value ? statusLabel(key, value.status, value.delta) : key === "length" && !profile.height ? "Chưa có chiều cao" : "Chưa có số đo"}</span></div>`).join("");
+    $(".sf-suggestion").textContent = hasScore ? buildExtensionFitSummary(selectedSize, selectedResult, ranked) : "Hãy bổ sung thêm thông số bên dưới";
+    $(".sf-sizes").innerHTML = sizesOf(product).map((size) => `<button type="button" class="sf-size${size === selectedSize ? " active" : ""}${hasScore && size === best.size ? " best" : ""}" data-size="${size}" aria-pressed="${size === selectedSize}">${size}</button>`).join("");
+    $(".sf-map").innerHTML = selectedResult.parts.map(({ key, value, estimated }) => `<div class="sf-map-row"><span class="sf-map-name"${estimated ? ' title="Ước tính"' : ""}>${estimated ? "≈ " : ""}${labelFor(key)}</span><span class="sf-meter"><i class="${value?.status || "na"}" style="width:${value ? Math.max(12, value.score) : 0}%"></i></span><span class="sf-status ${value?.status || "na"}">${value ? statusLabel(key, value.status, value.delta, value.comfort) : key === "length" && !profile.height ? "Chưa có chiều cao" : "Chưa có số đo"}</span></div>`).join("");
     updateTryon();
   }
 
@@ -1030,7 +1929,9 @@
     slider.max = String(Math.max(0, sizes.length - 1));
     slider.value = String(sliderIndex);
     modal.querySelector(".sf-range-value").textContent = selectedSize;
-    modal.querySelector(".sf-range-labels").innerHTML = sizes.map((size) => `<span class="${size === selectedSize ? "active" : ""}">${escapeHtml(size)}</span>`).join("");
+    const modalRanked = rankAllSizes();
+    const modalBest = modalRanked[0];
+    modal.querySelector(".sf-range-labels").innerHTML = sizes.map((size) => `<span class="${size === selectedSize ? "active" : ""}${Number.isFinite(modalBest?.score) && size === modalBest.size ? " best" : ""}">${escapeHtml(size)}</span>`).join("");
     renderGarmentPicker();
     const result = evaluate(selectedSize);
     const enoughToScore = Number.isFinite(result.score);
@@ -1042,9 +1943,11 @@
     }, "fit") : null;
     const fitBanner = modal.querySelector(".sf-live-fit");
     fitBanner.classList.toggle("incomplete", !enoughToScore);
-    modal.querySelector(".sf-live-fit-text").textContent = enoughToScore ? `Độ vừa vặn ${result.score}% · ${STATUS[worst]}` : "Chưa đủ số đo để chấm điểm";
+    modal.querySelector(".sf-live-fit-text").textContent = enoughToScore
+      ? `Độ vừa vặn ${result.score}% · ${buildExtensionFitSummary(selectedSize, result, modalRanked)}`
+      : "Chưa đủ số đo để chấm điểm";
     modal.querySelector(".sf-fabric-hint").textContent = `${FABRIC_META[currentFabric()].label}. ${FABRIC_META[currentFabric()].note}`;
-    modal.querySelector(".sf-model-status").textContent = `Size ${selectedSize}${heatmapOn ? " · Vùng ôm" : ""}`;
+    modal.querySelector(".sf-model-status").textContent = `Size ${selectedSize}`;
     modal.classList.remove("fit", "close", "roomy", "poor");
     if (worst) modal.classList.add(worst);
     modal.dataset.fit = worst || "none";
@@ -1094,6 +1997,7 @@
 
   function renderTryonDifferences(enoughToScore) {
     const size = product?.sizes?.[selectedSize] || {};
+    const sizeRanges = product?.ranges?.[selectedSize] || {};
     const targets = getTargets();
     const keys = relevantKeys(size);
     modal.querySelector(".sf-difference-list").innerHTML = keys.map((key) => {
@@ -1102,11 +2006,14 @@
       const tag = targets[key]?.estimated ? `<small>(Ước tính)</small>` : "";
       if (key === "length" && !body) return `<div><span>${label}</span><em>Chưa có chiều cao</em></div>`;
       if (!body || !garment) return `<div><span>${label}</span><em>Chưa có số đo</em></div>`;
-      const delta = garment - Number(body);
-      const diffText = delta > 0 ? `rộng hơn ${delta.toFixed(1)} cm` : delta < 0 ? `nhỏ hơn ${Math.abs(delta).toFixed(1)} cm` : "bằng số đo";
+      const cmp = compare(key, garment, body, sizeRanges[key] || null);
+      const delta = cmp ? cmp.delta : garment - Number(body);
+      const diffText = cmp?.bodyChart && Array.isArray(cmp.range)
+        ? `khuyến nghị ${cmp.range[0]} đến ${cmp.range[1]} cm`
+        : delta > 0 ? `rộng hơn ${delta.toFixed(1)} cm` : delta < 0 ? `nhỏ hơn ${Math.abs(delta).toFixed(1)} cm` : "bằng số đo";
       if (!enoughToScore) return `<div><span>${label}</span><strong class="unknown">${diffText}${tag}</strong></div>`;
-      const status = fitStatus(key, delta);
-      return `<div><span>${label}</span><strong class="${status}">${diffText} (${statusLabel(key, status, delta)})${tag}</strong></div>`;
+      const status = cmp?.status || fitStatus(key, delta);
+      return `<div><span>${label}</span><strong class="${status}">${diffText} (${statusLabel(key, status, delta, cmp?.comfort)})${tag}</strong></div>`;
     }).join("");
     const { values, estimated } = estimateBody(profile?.gender);
     modal.querySelector(".sf-body-measures").innerHTML = EXTENDED.map(([key, label]) => {
@@ -1119,7 +2026,8 @@
   async function saveCurrentToJournal() {
     if (!product || !profile || !selectedSize) return;
     const res = evaluate(selectedSize);
-    const best = bestSize();
+    const ranked = rankAllSizes();
+    const best = ranked[0];
     const entry = {
       productId: product.id,
       productName: product.name,
@@ -1182,22 +2090,32 @@
     const preview = modal.querySelector(".sf-ce-preview");
     const img = modal.querySelector(".sf-ce-img");
     const status = modal.querySelector(".sf-ce-ocr-status");
+    const textarea = modal.querySelector(".sf-ce-textarea");
     preview.hidden = false;
     img.src = src;
-    status.textContent = "Đang đọc bảng size từ ảnh ngay trên máy…";
+    status.textContent = "Đang tự động đọc bảng size từ ảnh…";
     await new Promise((r) => { img.onload = r; img.onerror = r; });
-    if ("TextDetector" in window) {
-      try {
-        const detector = new window.TextDetector();
-        const blocks = await detector.detect(img);
-        if (blocks?.length) {
-          const text = blocks.map((b) => b.rawValue).join("\n");
-          modal.querySelector(".sf-ce-textarea").value = text;
-          status.textContent = "Đã đọc chữ từ ảnh ngay trên máy. Bạn kiểm tra nhanh các con số bên dưới rồi bấm Áp dụng nhé.";
+
+    try {
+      const aiApi = globalThis.SafeFitAI;
+      if (aiApi?.extractSizeChartFromImage) {
+        const cfg = await Store.loadAiConfig();
+        const ocr = await aiApi.extractSizeChartFromImage(src, cfg);
+        const parsed = parsePastedSizeText(ocr.text);
+        if (parsed && product) {
+          customCharts[product.id] = parsed;
+          selectedSize = null;
+          render();
+          textarea.value = serializeProductChart(product);
+          status.textContent = `Đã đọc ${Object.keys(parsed.sizes).length} dòng size từ ảnh và đồng bộ thẳng vào bảng! Bạn có thể sửa nhanh bên dưới nếu cần.`;
           return;
         }
-      } catch { /* rơi về chế độ đối chiếu trực quan */ }
-    }
+        textarea.value = ocr.text;
+        status.textContent = "Đã đọc chữ từ ảnh xuống khung bên dưới. Hãy chỉnh lại tiêu đề cột rồi bấm Áp dụng nhé.";
+        return;
+      }
+    } catch { /* rơi về chế độ đối chiếu trực quan */ }
+
     status.textContent = "Bạn có thể nhìn trực tiếp ảnh này để chỉnh nhanh các con số ở khung bên dưới.";
   }
 
@@ -1532,7 +2450,19 @@
     const garmentButton = event.target.closest("[data-product-id]");
     if (garmentButton) { selectedProductId = garmentButton.dataset.productId; selectedSize = null; render(); return; }
     const colorButton = event.target.closest("[data-color-index]");
-    if (colorButton && product) { chosenColor[product.id] = Number(colorButton.dataset.colorIndex) || 0; render(); return; }
+    if (colorButton && product) {
+      delete customColorHex[product.id];
+      chosenColor[product.id] = Number(colorButton.dataset.colorIndex) || 0;
+      if (heatmapOn) {
+        heatmapOn = false;
+        const hb = modal.querySelector(".sf-heatmap-toggle");
+        hb.classList.remove("active");
+        hb.setAttribute("aria-pressed", "false");
+        modal.querySelector(".sf-heatmap-legend").hidden = true;
+      }
+      render();
+      return;
+    }
     const chartRow = event.target.closest("[data-chart-size]");
     if (chartRow) { selectedSize = chartRow.dataset.chartSize; render(); return; }
     const outfitButton = event.target.closest("[data-outfit]");
@@ -1556,6 +2486,19 @@
       viewGender = gender === (profile?.gender === "male" ? "male" : "female") ? null : gender;
       render();
     }
+  });
+
+  let ceLiveTimer = 0;
+  modal.querySelector(".sf-ce-textarea").addEventListener("input", (event) => {
+    clearTimeout(ceLiveTimer);
+    ceLiveTimer = setTimeout(() => {
+      if (!product) return;
+      const parsed = parsePastedSizeText(event.target.value);
+      if (!parsed) return;
+      customCharts[product.id] = parsed;
+      selectedSize = null;
+      render();
+    }, 350);
   });
 
   modal.querySelector(".sf-ce-file").addEventListener("change", (event) => {
@@ -1596,6 +2539,21 @@
       msg.textContent = err.message;
     }
     event.target.value = "";
+  });
+
+  modal.addEventListener("input", (event) => {
+    if (event.target.matches?.(".sf-custom-color") && product) {
+      customColorHex[product.id] = event.target.value;
+      if (heatmapOn) {
+        heatmapOn = false;
+        const hb = modal.querySelector(".sf-heatmap-toggle");
+        hb.classList.remove("active");
+        hb.setAttribute("aria-pressed", "false");
+        modal.querySelector(".sf-heatmap-legend").hidden = true;
+      }
+      applyThreeFit();
+      syncArContext();
+    }
   });
 
   modal.querySelector(".sf-ar-scale").addEventListener("input", syncArContext);
@@ -1655,7 +2613,7 @@
   document.addEventListener("click", (event) => {
     if (event.target.closest?.("#safefit-widget, #safefit-tryon")) return;
     const card = event.target.closest?.("[data-product]");
-    if (!card) return;
+    if (!card) { scheduleTableRescan(); return; }
     let id = null;
     try { id = JSON.parse(card.dataset.product)?.id || null; } catch { return; }
     if (!id) return;
@@ -1665,9 +2623,36 @@
   });
   document.addEventListener("safefit:color", (event) => {
     const card = event.target.closest?.("[data-product]");
-    if (!card) return;
+    if (!card) { scheduleTableRescan(); return; }
     try { const id = JSON.parse(card.dataset.product)?.id; if (id) { chosenColor[id] = Number(card.dataset.color) || 0; render(); } } catch { /* bỏ qua */ }
   });
+
+  // Tự động quét lại khi trang mua sắm mở modal bảng size hoặc người dùng bấm chuyển tab (Số đo cơ thể / Inch)
+  let domScanTimer = 0;
+  function scheduleTableRescan() {
+    clearTimeout(domScanTimer);
+    domScanTimer = setTimeout(() => {
+      if (!profile) return;
+      const before = lastRenderSignature;
+      const nextList = findProducts();
+      const nextProd = nextList.find((it) => it.id === selectedProductId) || nextList[0];
+      const nextSig = nextProd ? `${nextProd.id}|${nextProd.chartType || ""}|${nextProd.unit || ""}|${JSON.stringify(nextProd.sizes)}|${nextProd.image || ""}|${nextProd.activeColorText || ""}|${nextProd.colorIndex ?? 0}` : "";
+      if (nextSig && nextSig !== before) render();
+    }, 260);
+  }
+  const pageObserver = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      const t = m.target;
+      if (t && t.nodeType === 1 && t.closest?.("#safefit-widget, #safefit-tryon")) continue;
+      scheduleTableRescan();
+      return;
+    }
+  });
+  if (document.body) pageObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "aria-selected", "aria-checked", "aria-pressed", "hidden", "src"] });
+  document.addEventListener("change", (event) => {
+    if (event.target.closest?.("#safefit-widget, #safefit-tryon")) return;
+    if (event.target.matches?.("input[type='radio'], select")) scheduleTableRescan();
+  }, true);
 
   let flashTimer = 0;
   Store.onStorageChange((changes) => {

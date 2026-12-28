@@ -42,6 +42,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     (async () => {
       try {
+        if (message.op === "ocr") {
+          const fd = new FormData();
+          fd.append("apikey", "helloworld");
+          fd.append("base64Image", String(message.dataUrl || ""));
+          fd.append("OCREngine", "2");
+          fd.append("isTable", "true");
+          fd.append("isOverlayRequired", "true");
+          fd.append("scale", "true");
+          const resp = await fetch(url, { method: "POST", body: fd });
+          const text = await resp.text();
+          sendResponse({ ok: resp.ok, status: resp.status, text });
+          return;
+        }
+
         if (message.op === "upload") {
           const m = String(message.dataUrl || "").match(/^data:([^;]+);base64,(.+)$/);
           if (!m) throw new Error("Dữ liệu ảnh không hợp lệ.");

@@ -9,6 +9,7 @@ const CATEGORY_EN = {
   shirt: "button-down collared shirt",
   polo: "polo shirt",
   tee: "t-shirt",
+  jacket: "zip-up jacket / outerwear",
   dress: "one-piece dress",
   pants: "trousers / pants",
   skirt: "skirt"
@@ -94,7 +95,7 @@ function synthesizeGarmentPhoto(product) {
     ctx.closePath();
     ctx.fill(); ctx.stroke();
   } else {
-    const isLong = cat === "shirt";
+    const isLong = cat === "shirt" || cat === "jacket";
     ctx.beginPath();
     ctx.moveTo(192, 105);
     ctx.quadraticCurveTo(256, 155, 320, 105);
@@ -115,7 +116,11 @@ function synthesizeGarmentPhoto(product) {
     ctx.closePath();
     ctx.fill(); ctx.stroke();
 
-    if (cat === "shirt" || cat === "polo") {
+    if (cat === "jacket") {
+      ctx.strokeStyle = "#d9d7d2";
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(256, 136); ctx.lineTo(256, 536); ctx.stroke();
+    } else if (cat === "shirt" || cat === "polo") {
       ctx.beginPath(); ctx.moveTo(256, 146); ctx.lineTo(256, cat === "shirt" ? 536 : 275); ctx.stroke();
       ctx.fillStyle = "#f9f8f4";
       for (let i = 0; i < (cat === "shirt" ? 5 : 2); i++) {
@@ -264,25 +269,76 @@ async function callGradioEndpoint(baseUrl, apiPrefix, endpoint, dataPayload, onP
   throw new Error("AI chưa trả về ảnh kết quả. Bạn hãy thử bấm tạo lại nhé.");
 }
 
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(label || "Quá thời gian chờ phản hồi từ máy chủ AI.")), ms);
+    promise.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+// Chuẩn hóa ảnh người chụp về tỷ lệ 3:4 (768x1024) chuẩn đầu vào của OOTDiffusion & IDM-VTON giúp giữ nét khuôn mặt và tỷ lệ khớp hơn
+function normalizePersonTo3x4(dataUrl) {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined") { resolve(dataUrl); return; }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const tw = 768, th = 1024;
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        if (!iw || !ih) { resolve(dataUrl); return; }
+        const c = document.createElement("canvas");
+        c.width = tw; c.height = th;
+        const ctx = c.getContext("2d");
+        const srcAspect = iw / ih;
+        const dstAspect = tw / th;
+        let sx = 0, sy = 0, sw = iw, sh = ih;
+        if (srcAspect > dstAspect * 1.06) {
+          // Ảnh ngang (webcam laptop): cắt nhẹ 2 bên giữ trọn người ở giữa
+          sw = ih * dstAspect;
+          sx = (iw - sw) / 2;
+        } else if (srcAspect < dstAspect * 0.94) {
+          // Ảnh quá cao: cắt nhẹ phía dưới để giữ trọn đầu và vai
+          sh = iw / dstAspect;
+          sy = Math.max(0, (ih - sh) * 0.18);
+        }
+        ctx.fillStyle = "#18181d";
+        ctx.fillRect(0, 0, tw, th);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+        resolve(c.toDataURL("image/jpeg", 0.92));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 async function runFreePublicTryOn({ personDataUrl, garmentDataUrl, product, onProgress }) {
   const cat = product?.category || "shirt";
-  const isUpper = cat === "shirt" || cat === "polo" || cat === "tee";
+  const isUpper = cat === "shirt" || cat === "polo" || cat === "tee" || cat === "jacket";
+  const preparedPerson = await normalizePersonTo3x4(personDataUrl);
 
-  // 1) Ưu tiên OOTDiffusion (hỗ trợ cả áo, quần/váy và đầm liền)
+  // 1) Ưu tiên OOTDiffusion (hỗ trợ cả áo, áo khoác, quần/váy và đầm liền)
   try {
     const base = "https://levihsu-ootdiffusion.hf.space";
     const prefix = "/gradio_api";
     onProgress?.("Đang gửi ảnh tới AI mặc thử miễn phí (OOTDiffusion)…");
-    const [pFile, gFile] = await Promise.all([
-      uploadToGradio(base, prefix, personDataUrl, "person.jpg"),
+    const [pFile, gFile] = await withTimeout(Promise.all([
+      uploadToGradio(base, prefix, preparedPerson, "person.jpg"),
       uploadToGradio(base, prefix, garmentDataUrl, "garment.jpg")
-    ]);
+    ]), 20000, "Hết thời gian tải ảnh lên OOTDiffusion.");
     const endpoint = isUpper ? "process_hd" : "process_dc";
     const dcCategory = cat === "dress" ? "Dress" : isUpper ? "Upper-body" : "Lower-body";
     const payload = isUpper
       ? [pFile, gFile, 1, 20, 2.0, -1]
       : [pFile, gFile, dcCategory, 1, 20, 2.0, -1];
-    const resultUrl = await callGradioEndpoint(base, prefix, endpoint, payload, onProgress);
+    const resultUrl = await withTimeout(
+      callGradioEndpoint(base, prefix, endpoint, payload, onProgress),
+      50000,
+      "OOTDiffusion đang quá tải hàng chờ."
+    );
     const dataUrl = await ensureDataUrl(resultUrl).catch(() => resultUrl);
     return { imageDataUrl: dataUrl, note: "Đã tạo ảnh mặc thử AI miễn phí thành công!" };
   } catch (err1) {
@@ -294,13 +350,17 @@ async function runFreePublicTryOn({ personDataUrl, garmentDataUrl, product, onPr
     const base = "https://yisol-idm-vton.hf.space";
     const prefix = "";
     onProgress?.("Đang chuyển sang máy chủ AI dự phòng miễn phí (IDM VTON)…");
-    const [pFile, gFile] = await Promise.all([
-      uploadToGradio(base, prefix, personDataUrl, "person.jpg"),
+    const [pFile, gFile] = await withTimeout(Promise.all([
+      uploadToGradio(base, prefix, preparedPerson, "person.jpg"),
       uploadToGradio(base, prefix, garmentDataUrl, "garment.jpg")
-    ]);
+    ]), 20000, "Hết thời gian tải ảnh lên IDM VTON.");
     const desc = `${CATEGORY_EN[cat] || "garment"} ${product?.name || ""}`.trim();
     const editorObj = { background: pFile, layers: [], composite: null };
-    const resultUrl = await callGradioEndpoint(base, prefix, "tryon", [editorObj, gFile, desc, true, false, 25, 42], onProgress);
+    const resultUrl = await withTimeout(
+      callGradioEndpoint(base, prefix, "tryon", [editorObj, gFile, desc, true, false, 25, 42], onProgress),
+      55000,
+      "Máy chủ dự phòng đang quá tải."
+    );
     const dataUrl = await ensureDataUrl(resultUrl).catch(() => resultUrl);
     return { imageDataUrl: dataUrl, note: "Đã tạo ảnh mặc thử AI miễn phí thành công!" };
   } catch (err2) {
@@ -421,9 +481,261 @@ async function generatePhotorealisticTryOn({ provider = "free", apiKey = "", per
   return runGeminiTryOn({ apiKey: cleanKey, personDataUrl, garmentDataUrl, prompt: buildTryOnPrompt(product, fitSummary) });
 }
 
+// Phóng to nhẹ & tăng độ nét ảnh bảng size trước khi OCR giúp đọc số thập phân chuẩn hơn
+function prepareChartImageForOcr(src) {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined") { resolve(src); return; }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        if (!iw || !ih) { resolve(src); return; }
+        const targetW = iw < 900 ? Math.min(1400, Math.round(iw * 1.75)) : Math.min(1600, iw);
+        const scale = targetW / iw;
+        const w = Math.max(1, Math.round(iw * scale));
+        const h = Math.max(1, Math.round(ih * scale));
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", 0.92));
+      } catch {
+        resolve(src);
+      }
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
+}
+
+// Dựng lại bảng chuẩn xác theo tọa độ pixel X/Y từ TextOverlay (khắc phục hoàn toàn lỗi lệch cột khi tiêu đề bị xuống 2-3 dòng)
+function reconstructTableFromOcrOverlay(overlay) {
+  const lines = overlay?.Lines;
+  if (!Array.isArray(lines) || !lines.length) return null;
+
+  const words = [];
+  for (const ln of lines) {
+    for (const w of ln.Words || []) {
+      const txt = String(w.WordText || "").trim();
+      if (!txt) continue;
+      words.push({
+        text: txt,
+        left: Number(w.Left) || 0,
+        top: Number(w.Top) || 0,
+        width: Number(w.Width) || 0,
+        height: Number(w.Height) || 14,
+        cx: (Number(w.Left) || 0) + (Number(w.Width) || 0) / 2,
+        cy: (Number(w.Top) || 0) + (Number(w.Height) || 14) / 2
+      });
+    }
+  }
+  if (words.length < 4) return null;
+
+  // Nhóm các từ theo từng hàng ngang dựa vào tọa độ Y
+  words.sort((a, b) => a.cy - b.cy || a.left - b.left);
+  const rows = [];
+  for (const w of words) {
+    const tol = Math.max(10, w.height * 0.6);
+    const match = rows.find((r) => Math.abs(r.cy - w.cy) <= tol);
+    if (match) {
+      match.words.push(w);
+      match.cy = match.words.reduce((s, x) => s + x.cy, 0) / match.words.length;
+    } else {
+      rows.push({ cy: w.cy, words: [w] });
+    }
+  }
+  for (const r of rows) r.words.sort((a, b) => a.left - b.left);
+
+  // Tìm các hàng dữ liệu size (bắt đầu bằng mã size hợp lệ & theo sau bởi số đo)
+  const SIZE_RE = /^(XXS|XS|S|M|L|XL|XXL|2XL|3XL|4XL|XXXL|2XS|F|FREE|\d{1,2}(INCH|IN)?)$/i;
+  const NUM_RE = /^\d+(?:[.,]\d+)?(?:[-–~]\d+(?:[.,]\d+)?)?$/;
+  const dataRowIndices = [];
+  for (let i = 0; i < rows.length; i++) {
+    const ws = rows[i].words;
+    if (ws.length < 2) continue;
+    const first = ws[0].text.replace(/[:.,]/g, "").toUpperCase();
+    const numCount = ws.slice(1).filter((w) => NUM_RE.test(w.text) || /^\d/.test(w.text)).length;
+    if (SIZE_RE.test(first) && numCount >= 1) dataRowIndices.push(i);
+  }
+  if (dataRowIndices.length < 2) return null;
+
+  // Tìm số cột phổ biến nhất & tâm tọa độ X của từng cột từ các hàng dữ liệu size
+  const colCounts = new Map();
+  for (const idx of dataRowIndices) {
+    // Gộp các token sát nhau thành 1 ô (ví dụ "73 - 79" hoặc "28 INCH")
+    const ws = rows[idx].words;
+    const cells = [];
+    for (const w of ws) {
+      const prev = cells[cells.length - 1];
+      if (prev && (w.left - prev.right) < Math.max(16, w.height * 1.1) && (prev.text === "-" || w.text === "-" || /^[-–~]$/.test(w.text) || /[-–~]$/.test(prev.text) || /^(INCH|IN|CM)$/i.test(w.text))) {
+        prev.text = `${prev.text} ${w.text}`.replace(/\s*-\s*/g, " - ");
+        prev.right = w.left + w.width;
+        prev.cx = (prev.left + prev.right) / 2;
+      } else {
+        cells.push({ text: w.text, left: w.left, right: w.left + w.width, cx: w.cx });
+      }
+    }
+    rows[idx].cells = cells;
+    colCounts.set(cells.length, (colCounts.get(cells.length) || 0) + 1);
+  }
+  let targetCols = 0, bestFreq = 0;
+  for (const [cnt, freq] of colCounts.entries()) {
+    if (freq > bestFreq || (freq === bestFreq && cnt > targetCols)) { bestFreq = freq; targetCols = cnt; }
+  }
+  if (targetCols < 2) return null;
+
+  // Tính trung vị tâm X của mỗi cột từ những hàng có đủ targetCols cột
+  const colBuckets = Array.from({ length: targetCols }, () => []);
+  for (const idx of dataRowIndices) {
+    const cs = rows[idx].cells;
+    if (cs.length !== targetCols) continue;
+    for (let c = 0; c < targetCols; c++) colBuckets[c].push(cs[c].cx);
+  }
+  const colX = colBuckets.map((arr) => {
+    arr.sort((a, b) => a - b);
+    return arr[Math.floor(arr.length / 2)] || 0;
+  });
+
+  const nearestCol = (cx) => {
+    let best = 0, bestD = Infinity;
+    for (let c = 0; c < colX.length; c++) {
+      const d = Math.abs(cx - colX[c]);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return best;
+  };
+
+  // Gộp TOÀN BỘ các dòng tiêu đề phía trên hàng size đầu tiên theo đúng cột X gần nhất!
+  const firstDataIdx = dataRowIndices[0];
+  const headerCols = Array.from({ length: targetCols }, () => []);
+  for (let i = Math.max(0, firstDataIdx - 4); i < firstDataIdx; i++) {
+    for (const w of rows[i].words) {
+      headerCols[nearestCol(w.cx)].push(w.text);
+    }
+  }
+  const headerLine = headerCols.map((arr, idx) => arr.join(" ").trim() || (idx === 0 ? "Size" : "")).join("\t");
+
+  // Gán từng ô dữ liệu vào đúng cột X tương ứng
+  const outLines = [headerLine];
+  for (const idx of dataRowIndices) {
+    const outRow = Array.from({ length: targetCols }, () => []);
+    for (const cell of rows[idx].cells) {
+      outRow[nearestCol(cell.cx)].push(cell.text);
+    }
+    outLines.push(outRow.map((arr) => arr.join(" ").trim()).join("\t"));
+  }
+  return outLines.join("\n");
+}
+
+// Đọc bảng size từ hình ảnh (ưu tiên OCR miễn phí có chế độ bảng isTable + tọa độ cột X/Y, tự dự phòng TextDetector trên máy)
+async function extractSizeChartFromImage(imageSrc, { provider = "free", apiKey = "" } = {}) {
+  const rawDataUrl = await ensureDataUrl(imageSrc);
+  const preparedDataUrl = await prepareChartImageForOcr(rawDataUrl);
+
+  // 1) Nếu người dùng đã cài khóa Gemini riêng, ưu tiên Gemini đọc bảng chuẩn xác cao
+  const cleanKey = String(apiKey || "").trim();
+  if (provider === "gemini" && cleanKey) {
+    try {
+      const part = splitDataUrl(preparedDataUrl);
+      if (part) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
+        const resp = await netFetchText(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: "Extract the clothing size chart from this image into clean CSV rows. First line must be column headers (keep Vietnamese headers like Size, Dài thân, Vai, Rộng thân, Ngực, Eo, Hông, Dài tay). Output ONLY the CSV table with no markdown fences or extra text." },
+                { inlineData: { mimeType: part.mimeType, data: part.base64 } }
+              ]
+            }]
+          })
+        });
+        if (resp.ok) {
+          const json = JSON.parse(resp.text || "{}");
+          const txt = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("\n").replace(/```[a-z]*\n?/gi, "").trim();
+          if (txt && txt.split(/\r?\n/).length >= 2) return { text: txt, source: "gemini" };
+        }
+      }
+    } catch { /* rơi về OCR miễn phí */ }
+  }
+
+  // 2) OCR bảng miễn phí không cần khóa (OCR.space Engine 2 + isTable=true + isOverlayRequired=true để căn thẳng cột theo tọa độ X)
+  try {
+    let ok = false, text = "";
+    if (useBgProxy()) {
+      const res = await withTimeout(
+        sendBgNet({ op: "ocr", url: "https://api.ocr.space/parse/image", dataUrl: preparedDataUrl }),
+        20000,
+        "Hết thời gian đọc bảng size từ ảnh."
+      );
+      ok = !!res.ok;
+      text = res.text || "";
+    } else {
+      const fd = new FormData();
+      fd.append("apikey", "helloworld");
+      fd.append("base64Image", preparedDataUrl);
+      fd.append("OCREngine", "2");
+      fd.append("isTable", "true");
+      fd.append("isOverlayRequired", "true");
+      fd.append("scale", "true");
+      const resp = await withTimeout(fetch("https://api.ocr.space/parse/image", { method: "POST", body: fd }), 20000, "Hết thời gian đọc bảng size từ ảnh.");
+      ok = resp.ok;
+      text = await resp.text();
+    }
+    if (ok && text) {
+      const json = JSON.parse(text);
+      const first = json?.ParsedResults?.[0];
+      const geometric = reconstructTableFromOcrOverlay(first?.TextOverlay);
+      if (geometric) return { text: geometric, source: "ocr-overlay" };
+      const parsed = first?.ParsedText?.trim();
+      if (parsed && parsed.length >= 6) return { text: parsed, source: "ocr" };
+    }
+  } catch (err) {
+    console.warn("[SafeFit OCR] Fallback to local TextDetector:", err);
+  }
+
+  // 3) Dự phòng cục bộ bằng Chromium TextDetector (nhóm các ô cùng hàng theo tọa độ Y)
+  if (typeof window !== "undefined" && "TextDetector" in window) {
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = preparedDataUrl;
+      });
+      const detector = new window.TextDetector();
+      const blocks = await detector.detect(img);
+      if (blocks?.length) {
+        const sorted = [...blocks].sort((a, b) => a.boundingBox.y - b.boundingBox.y);
+        const rows = [];
+        for (const b of sorted) {
+          const cy = b.boundingBox.y + b.boundingBox.height / 2;
+          const row = rows.find((r) => Math.abs(r.y - cy) < Math.max(12, b.boundingBox.height * 0.65));
+          if (row) row.cells.push(b);
+          else rows.push({ y: cy, cells: [b] });
+        }
+        const txt = rows
+          .map((r) => r.cells.sort((a, b) => a.boundingBox.x - b.boundingBox.x).map((c) => c.rawValue.trim()).join("\t"))
+          .join("\n");
+        if (txt.trim()) return { text: txt, source: "local" };
+      }
+    } catch { /* bỏ qua */ }
+  }
+
+  throw new Error("Chưa đọc được chữ rõ từ ảnh bảng size này. Bạn có thể nhìn ảnh và sửa nhanh ở khung bên dưới nhé.");
+}
+
 globalThis.SafeFitAI = {
   captureCleanVideoFrame,
   synthesizeGarmentPhoto,
-  generatePhotorealisticTryOn
+  generatePhotorealisticTryOn,
+  extractSizeChartFromImage
 };
 })();

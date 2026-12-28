@@ -16,14 +16,7 @@
   "host_permissions": [
     "http://localhost/*",
     "http://127.0.0.1/*",
-    "https://*.github.io/*",
-    "https://shopee.vn/*",
-    "https://*.shopee.vn/*",
-    "https://shop.tiktok.com/*",
-    "https://*.tiktok.com/*",
-    "https://generativelanguage.googleapis.com/*",
-    "https://api.fashn.ai/*",
-    "https://*.hf.space/*"
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"

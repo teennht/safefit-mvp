@@ -310,6 +310,7 @@ export function createAr3dOverlay() {
       const isDress = category === "dress";
       const isShirt = category === "shirt";
       const isPolo = category === "polo";
+      const isJacket = category === "jacket";
 
       // Thân áo / Đầm 3D có độ phồng ngực, thắt eo tự nhiên và khoét cổ hở để lộ cổ thật
       const torsoGeo = buildLoftMesh((v) => {
@@ -318,13 +319,14 @@ export function createAr3dOverlay() {
           const depthCurve = v < 0.36 ? 0.27 - v * 0.06 : 0.25 + Math.pow((v - 0.36) / 0.64, 1.1) * 0.2;
           return { rx: waistCurve, rz: depthCurve, foldAmp: v > 0.38 ? 0.034 : 0.01, foldFreq: 9 };
         }
-        const rx = 0.52 - Math.sin(v * Math.PI) * 0.04 + v * 0.01;
-        const rz = 0.28 - Math.sin(v * Math.PI) * 0.02;
-        return { rx, rz, foldAmp: 0.014, foldFreq: 6 };
+        const boxy = isJacket ? 0.04 : 0;
+        const rx = 0.52 + boxy - Math.sin(v * Math.PI) * (isJacket ? 0.015 : 0.04) + v * 0.01;
+        const rz = 0.28 + boxy * 0.55 - Math.sin(v * Math.PI) * 0.02;
+        return { rx, rz, foldAmp: isJacket ? 0.01 : 0.014, foldFreq: 6 };
       }, {
         yTop: 0.02,
-        yBot: isDress ? -1.82 : -1.22,
-        neckScoop: isDress ? 0.22 : isShirt || isPolo ? 0.18 : 0.15
+        yBot: isDress ? -1.82 : isJacket ? -1.16 : -1.22,
+        neckScoop: isDress ? 0.22 : isShirt || isPolo ? 0.18 : isJacket ? 0.14 : 0.15
       });
       addCloth(torsoGeo);
 
@@ -366,6 +368,20 @@ export function createAr3dOverlay() {
           btn.position.set(0, -0.20 - i * (isShirt ? 0.20 : 0.14), 0.305);
           garmentGroup.add(btn);
         }
+      } else if (isJacket) {
+        // Cổ đứng áo khoác + khóa kéo kim loại dọc giữa thân
+        const collarBand = new THREE.CylinderGeometry(0.225, 0.245, 0.10, 28, 1, true, -Math.PI * 0.78, Math.PI * 1.56);
+        collarBand.rotateY(Math.PI);
+        const bandOuter = new THREE.Mesh(collarBand, frontMat);
+        const bandInner = new THREE.Mesh(collarBand, innerMat);
+        bandOuter.position.set(0, 0.015, -0.005);
+        bandInner.position.set(0, 0.015, -0.005);
+        garmentGroup.add(bandOuter, bandInner);
+
+        const zipGeo = new THREE.BoxGeometry(0.026, 1.04, 0.016);
+        const zipMesh = new THREE.Mesh(zipGeo, detailMat);
+        zipMesh.position.set(0, -0.62, 0.325);
+        garmentGroup.add(zipMesh);
       } else {
         // Viền bo cổ tròn 3D ôm gọn
         const ribGeo = new THREE.TorusGeometry(isDress ? 0.24 : 0.21, 0.02, 10, 30);
@@ -377,9 +393,10 @@ export function createAr3dOverlay() {
 
       // Tay áo 3D ôm liền vai gọn gàng, xoay theo khớp khuỷu tay thật
       if (!isDress) {
-        const sLen = isShirt ? 0.96 : 0.42;
-        const sTopR = isShirt ? 0.165 : 0.16;
-        const sBotR = isShirt ? 0.118 : 0.145;
+        const isLongSleeve = isShirt || isJacket;
+        const sLen = isLongSleeve ? 0.96 : 0.42;
+        const sTopR = isJacket ? 0.18 : isShirt ? 0.165 : 0.16;
+        const sBotR = isJacket ? 0.132 : isShirt ? 0.118 : 0.145;
 
         const makeArm = (side) => {
           const pivot = new THREE.Group();
@@ -473,9 +490,11 @@ export function createAr3dOverlay() {
 
     root.position.set(toWorldX(anchorX), toWorldY(anchorY), 0);
 
-    // Tỷ lệ ngang khớp chính xác bề rộng vai thật, tỷ lệ dọc khớp chiều cao thân thật
-    const sx = shoulderSpan * (isBottom ? 0.94 : 1.12) * scale;
-    const sy = (isBottom ? torsoH * 1.12 : torsoH * 1.04) * scale;
+    // Tỷ lệ ngang khớp chính xác bề rộng vai thật, co giãn theo đúng thông số Size đang chọn!
+    const fitX = Math.max(0.82, Math.min(1.28, opts.fitScaleX || 1));
+    const fitY = Math.max(0.78, Math.min(1.26, opts.fitScaleY || 1));
+    const sx = shoulderSpan * (isBottom ? 0.94 : 1.12) * scale * fitX;
+    const sy = (isBottom ? torsoH * 1.12 : torsoH * 1.04) * scale * fitY;
     const sz = sx * 0.85;
     root.scale.set(sx, sy, sz);
 

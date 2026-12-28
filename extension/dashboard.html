@@ -318,12 +318,13 @@
 
           <div class="form">
             <div class="row">
-              <label>Tên món đồ<input id="custom-name" type="text" maxlength="60" value="Áo Sơ Mi Dáng Rộng" placeholder="Ví dụ: Áo sơ mi trắng"></label>
+              <label>Tên món đồ<input id="custom-name" type="text" maxlength="60" value="Áo Thun Cơ Bản" placeholder="Ví dụ: Áo thun trắng"></label>
               <label>Loại trang phục
                 <select id="custom-category">
-                  <option value="shirt" selected>Áo sơ mi</option>
+                  <option value="tee" selected>Áo thun</option>
+                  <option value="shirt">Áo sơ mi</option>
                   <option value="polo">Áo polo</option>
-                  <option value="tee">Áo thun</option>
+                  <option value="jacket">Áo khoác</option>
                   <option value="dress">Đầm liền</option>
                   <option value="pants">Quần dài</option>
                   <option value="skirt">Chân váy</option>
@@ -364,7 +365,7 @@
             <div class="upload-bar" id="custom-upload-zone">
               <input type="file" id="custom-product-image" accept="image/*" hidden>
               <div class="upload-empty" id="upload-empty-state">
-                <span class="upload-label-row"><svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span><b>Ảnh sản phẩm</b> <small>(dùng cho Camera thử đồ và Nhật ký)</small></span></span>
+                <span class="upload-label-row"><svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span><b>Ảnh sản phẩm</b></span></span>
                 <button type="button" class="mini-btn" id="pick-product-img-btn">Chọn ảnh</button>
               </div>
               <div class="upload-preview" id="upload-preview-state" hidden>
@@ -383,9 +384,19 @@
             <div class="table-head-row">
               <strong>Bảng size (cm)</strong>
               <div class="inline-btns">
+                <label class="mini-btn chart-add-btn" for="ref-chart-img-input" title="Tải một hoặc nhiều ảnh bảng size (ví dụ Kích cỡ sản phẩm và Số đo cơ thể)">
+                  <svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                  <span id="add-chart-img-label">＋ Ảnh size chart</span>
+                </label>
                 <button type="button" class="mini-btn" id="fill-sample-sizes-btn">Điền mẫu</button>
                 <button type="button" class="mini-btn" id="add-size-row-btn">＋ Size</button>
               </div>
+            </div>
+            <input type="file" id="ref-chart-img-input" accept="image/*" multiple hidden>
+
+            <div id="chart-tab-bar" class="chart-tab-bar" role="tablist" aria-label="Chuyển giữa hai bảng size" hidden>
+              <button type="button" class="chart-tab-btn active" role="tab" data-chart-tab="garment" aria-selected="true">Kích cỡ sản phẩm</button>
+              <button type="button" class="chart-tab-btn" role="tab" data-chart-tab="body" aria-selected="false">Số đo cơ thể</button>
             </div>
 
             <div class="table-wrap size-input-wrap">
@@ -395,25 +406,29 @@
               </table>
             </div>
 
+            <div id="ref-chart-preview" class="ref-chart-preview" hidden>
+              <div class="ref-chart-head">
+                <strong id="ref-chart-count">Ảnh bảng size đã tải</strong>
+                <div class="inline-btns">
+                  <label class="mini-btn" for="ref-chart-img-input" style="cursor:pointer">＋ Thêm ảnh</label>
+                  <button type="button" class="mini-btn" id="rescan-chart-img-btn">Đọc lại</button>
+                  <button type="button" class="mini-btn del" id="clear-chart-img-btn">Xóa hết</button>
+                </div>
+              </div>
+              <div id="ref-chart-gallery" class="ref-chart-gallery"></div>
+              <small id="ref-chart-ocr-status" class="hint ref-chart-status"></small>
+            </div>
+
             <details class="more-options">
-              <summary>Tùy chọn thêm (tên shop, đo phẳng, dán bảng size hoặc mở ảnh bảng size)</summary>
+              <summary>Tùy chọn thêm (tên shop, đo phẳng hoặc dán bảng size dạng chữ)</summary>
               <div class="more-options-body">
                 <label>Tên cửa hàng<input id="custom-shop" type="text" maxlength="40" placeholder="Ví dụ: Shopee hoặc Local Brand"></label>
                 <label class="flat-check">
                   <input type="checkbox" id="custom-flat-mode">
                   <span>Số đo vòng thân trong bảng là <b>đo phẳng 1 mặt</b> (tự nhân 2)</span>
                 </label>
-                <div class="inline-btns">
-                  <label class="mini-btn" style="display:inline-flex;align-items:center;cursor:pointer">
-                    Mở ảnh bảng size để nhìn nhập
-                    <input type="file" id="ref-chart-img-input" accept="image/*" hidden>
-                  </label>
-                </div>
-                <div id="ref-chart-preview" class="ref-chart-preview" hidden>
-                  <img id="ref-chart-img" alt="Ảnh bảng size tham chiếu">
-                </div>
-                <textarea id="paste-size-text" rows="3" placeholder="Hoặc dán nhanh bảng size vào đây:&#10;Size, Vai, Ngực, Eo, Dài&#10;S, 42, 96, 90, 62"></textarea>
-                <button type="button" class="mini-btn" id="apply-paste-btn">Tách bảng vào khung trên</button>
+                <textarea id="paste-size-text" rows="4" placeholder="Dán hoặc sửa trực tiếp dạng chữ (tự đồng bộ 2 chiều với bảng trên):&#10;Size, Vai, Ngực, Eo, Dài&#10;S, 42, 96, 90, 62"></textarea>
+                <button type="button" class="mini-btn" id="apply-paste-btn">Đồng bộ chữ lên bảng</button>
               </div>
             </details>
 
@@ -426,8 +441,8 @@
           <div class="card stage-card">
             <div class="stage-top">
               <div>
-                <h2 id="out-product-title">Áo Sơ Mi Dáng Rộng</h2>
-                <span class="hint" id="out-product-subtitle">Áo sơ mi · Kéo để xoay 360°</span>
+                <h2 id="out-product-title">Áo Thun Cơ Bản</h2>
+                <span class="hint" id="out-product-subtitle">Áo thun · Kéo để xoay 360°</span>
               </div>
               <div class="mode-switch" role="tablist">
                 <button type="button" class="mode-btn active" role="tab" data-studio-mode="3d" aria-selected="true">Người mẫu 3D</button>
@@ -456,7 +471,7 @@
                   <span><i style="background:#4f9e66"></i>Vừa</span>
                   <span><i style="background:#e5b23c"></i>Hơi ôm</span>
                   <span><i style="background:#4a8fd6"></i>Rộng</span>
-                  <span><i style="background:#db564b"></i>Hơi chật</span>
+                  <span><i style="background:#db564b"></i>Chật</span>
                 </div>
               </div>
 

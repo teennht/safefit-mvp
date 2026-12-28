@@ -61,7 +61,13 @@ const LANDMARKS = {
   male: { crotch: 0.468, lowHip: 0.49, hip: 0.515, highHip: 0.565, waist: 0.608, underbust: 0.7, bust: 0.735, armpit: 0.772, deltoid: 0.803, shoulder: 0.82, trap: 0.836, torsoTop: 0.847, knee: 0.285, ankle: 0.045 }
 };
 
+const BODY_SHAPE_CACHE = new Map();
+
 function makeBody(p) {
+  const shapeKey = JSON.stringify([p.gender, p.heightCm, p.chest, p.waist, p.hip, p.highHip, p.shoulder, p.bicep, p.armLength, p.thigh, p.legLength]);
+  const hit = BODY_SHAPE_CACHE.get(shapeKey);
+  if (hit) return hit;
+
   const male = p.gender === "male";
   const L = male ? LANDMARKS.male : LANDMARKS.female;
   const H = clamp(Number(p.heightCm) || (male ? 172 : 160), 140, 205) / 100;
@@ -123,6 +129,9 @@ function makeBody(p) {
   const buttY = Yf(L.hip + 0.004), buttSig = 0.05 * H;
 
   // bridged = true: vải căng ngang qua hai bên ngực (không ôm vào khe giữa) – dùng cho lớp áo.
+  // bridged = false: thân trần thêm chi tiết giải phẫu tự nhiên (xương quai xanh, hõm cổ, rãnh sống lưng, xương bả vai).
+  const clavY = Yf(L.torsoTop - 0.014);
+  const spineLo = Yf(L.waist - 0.01), spineHi = Yf(L.shoulder + 0.006);
   function bump(y, phi, bridged) {
     let v = 0;
     const gy = gauss(y - bustY, y > bustY ? bustSig * 1.35 : bustSig * 0.85);
@@ -136,6 +145,33 @@ function makeBody(p) {
       const d = Math.abs(angleDiff(phi, -Math.PI / 2));
       const lobes = gauss(d - 0.42, 0.5) + gauss(d + 0.42, 0.5);
       v += buttAmp * gb * (bridged && d < 0.42 ? Math.max(lobes, 1) : lobes);
+    }
+    if (!bridged) {
+      // Xương quai xanh & hõm cổ trước (suprasternal notch)
+      const gClav = gauss(y - clavY, 0.014 * H);
+      if (gClav > 0.02) {
+        const dFront = Math.abs(angleDiff(phi, Math.PI / 2));
+        const notch = -0.0026 * gauss(dFront, 0.14);
+        const ridge = 0.003 * gauss(dFront - 0.48, 0.25);
+        v += gClav * (notch + ridge);
+      }
+      // Rãnh sống lưng & khối xương bả vai phía sau
+      if (y > spineLo && y < spineHi) {
+        const dBack = Math.abs(angleDiff(phi, -Math.PI / 2));
+        if (dBack < 1.1) {
+          const env = smoothstep(spineLo, spineLo + 0.05 * H, y) * smoothstep(spineHi, spineHi - 0.04 * H, y);
+          const groove = -0.0038 * gauss(dBack, 0.14);
+          const scapEnv = gauss(y - Yf(L.armpit + 0.015), 0.042 * H);
+          const scap = 0.0024 * scapEnv * gauss(dBack - 0.48, 0.26);
+          v += env * groove + scap;
+        }
+      }
+      // Đường nét cơ bụng giữa nhẹ (tự nhiên khi mặc áo ngắn / croptop)
+      const gMid = gauss(y - Y.waist, 0.042 * H);
+      if (gMid > 0.02) {
+        const dFront = Math.abs(angleDiff(phi, Math.PI / 2));
+        if (dFront < 0.35) v -= 0.0014 * gMid * gauss(dFront, 0.12);
+      }
     }
     return v;
   }
@@ -163,12 +199,13 @@ function makeBody(p) {
     new V3(side * legX * (male ? 0.9 : 0.84), Y.knee, 0.006),
     new V3(side * legX * (male ? 0.82 : 0.72), Y.ankle, -0.012)
   ]);
-  const legProfile = monotone([0, 0.1, 0.3, 0.48, 0.55, 0.66, 0.75, 0.9, 1], [1, 0.98, 0.84, 0.62, 0.6, 0.65, 0.62, 0.44, 0.36]);
+  // Đùi thon dần → đầu gối có khớp rõ → bắp chân cong giải phẫu → cổ chân mảnh.
+  const legProfile = monotone([0, 0.1, 0.26, 0.44, 0.51, 0.57, 0.67, 0.78, 0.91, 1], [1, 0.97, 0.85, 0.63, 0.59, 0.585, 0.665, 0.595, 0.395, 0.335]);
   const legR = (t) => thighR * legProfile(t);
 
   const armR = bicepC ? bicepC / TAU / 1.03 : chestC * (male ? 0.33 : 0.31) / TAU;
-  // Vai tròn → bắp tay → khuỷu thon → cẳng tay → cổ tay.
-  const armProfile = monotone([0, 0.08, 0.22, 0.4, 0.5, 0.58, 0.68, 0.85, 1], [0.98, 1.03, 1, 0.86, 0.74, 0.76, 0.8, 0.62, 0.5]);
+  // Vai tròn (deltoid) → bắp tay → khuỷu thon → cẳng tay → cổ tay thanh mảnh.
+  const armProfile = monotone([0, 0.08, 0.22, 0.38, 0.5, 0.58, 0.68, 0.85, 1], [0.98, 1.05, 1.01, 0.84, 0.72, 0.75, 0.79, 0.58, 0.46]);
   const armRad = (t) => armR * armProfile(t);
   const upperLen = armLenM * 0.555, foreLen = armLenM * 0.445, handLen = 0.105 * H;
   function armCurve(side, alpha) {
@@ -181,7 +218,19 @@ function makeBody(p) {
     return { curve: new THREE.CatmullRomCurve3([J, E, W]), W, dir: d2 };
   }
 
-  return { male, L, Y, Yf, H, chestC, waistC, hipC, shoulderCm, shoulderHalf, nR, chestA, hipA, zc, yMin, yMax, torsoR, legCurve, legR, thighR, armRad, armR, armCurve, handLen, armLenM };
+  const hs = male ? 1.035 : 1;
+  const headMeta = {
+    headC: new V3(0, H - 0.064 * H * hs, 0.008 * H),
+    hs,
+    rx: 0.045 * H * hs,
+    ry: 0.06 * H * hs,
+    rz: 0.0545 * H * hs
+  };
+
+  const res = { male, L, Y, Yf, H, chestC, waistC, hipC, shoulderCm, shoulderHalf, nR, chestA, hipA, zc, yMin, yMax, torsoR, legCurve, legR, thighR, armRad, armR, armCurve, handLen, armLenM, headMeta };
+  BODY_SHAPE_CACHE.set(shapeKey, res);
+  if (BODY_SHAPE_CACHE.size > 4) BODY_SHAPE_CACHE.delete(BODY_SHAPE_CACHE.keys().next().value);
+  return res;
 }
 
 // ---------- Hình học ----------
@@ -259,8 +308,10 @@ function patchClothMaterial(material, cacheTag = "std") {
     sfStripe: { value: 0 }, sfPeriod: { value: 0.024 }, sfLineA: { value: new THREE.Color(0xa9c6e6) }, sfLineB: { value: new THREE.Color(0xf1f3f5) },
     sfCut: { value: 0 }, sfCutY0: { value: 0 }, sfCutY1: { value: 0 }, sfCutX0: { value: 0 }, sfCutX1: { value: 0 },
     sfWeave: { value: 2 }, // 1: denim/linen chéo, 2: cotton mịn, 3: len gân dọc
+    sfHemY: { value: -10 }, sfTopY: { value: 10 }, sfSeamOn: { value: 1 },
     sfFrontOn: { value: 0 }, sfFrontTex: { value: EMPTY_TEX }, sfFrontBox: { value: new THREE.Vector4(0.24, 0.9, 1.4, 0) },
     sfHeat: { value: 0 }, sfHeatY: { value: new THREE.Vector4(0.85, 1.02, 1.18, 1.34) },
+    sfTight: { value: new THREE.Vector3(0, 0, 0) },
     sfHeatC0: { value: new THREE.Color(0x4f9e66) }, sfHeatC1: { value: new THREE.Color(0x4f9e66) },
     sfHeatC2: { value: new THREE.Color(0x4f9e66) }, sfHeatC3: { value: new THREE.Color(0x4f9e66) },
     sfHeatC4: { value: new THREE.Color(0x4f9e66) }
@@ -268,14 +319,14 @@ function patchClothMaterial(material, cacheTag = "std") {
   material.userData.sf = u;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
-    shader.vertexShader = "varying vec3 vSfPos;\nvarying vec3 vSfNorm;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSfPos = transformed;\n  vSfNorm = normal;");
+    shader.vertexShader = "varying vec3 vSfPos;\nvarying vec3 vSfNorm;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSfPos = transformed;\n  vSfNorm = normalize(normal);");
     shader.fragmentShader = [
       "varying vec3 vSfPos;",
       "varying vec3 vSfNorm;",
-      "uniform float sfStripe, sfPeriod, sfCut, sfCutY0, sfCutY1, sfCutX0, sfCutX1, sfHeat, sfWeave, sfFrontOn;",
+      "uniform float sfStripe, sfPeriod, sfCut, sfCutY0, sfCutY1, sfCutX0, sfCutX1, sfHeat, sfWeave, sfFrontOn, sfHemY, sfTopY, sfSeamOn;",
       "uniform sampler2D sfFrontTex;",
       "uniform vec4 sfHeatY, sfFrontBox;",
-      "uniform vec3 sfLineA, sfLineB, sfHeatC0, sfHeatC1, sfHeatC2, sfHeatC3, sfHeatC4;"
+      "uniform vec3 sfTight, sfLineA, sfLineB, sfHeatC0, sfHeatC1, sfHeatC2, sfHeatC3, sfHeatC4;"
     ].join("\n") + "\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
   if (sfCut > 0.5 && vSfPos.y > sfCutY0) {
     float tCut = clamp((vSfPos.y - sfCutY0) / max(sfCutY1 - sfCutY0, 1e-4), 0.0, 1.0);
@@ -288,23 +339,41 @@ function patchClothMaterial(material, cacheTag = "std") {
     diffuseColor.rgb = mix(diffuseColor.rgb, sfLineA, a);
     diffuseColor.rgb = mix(diffuseColor.rgb, sfLineB, b);
   }
-  // Vân chất liệu vải vi mô trực tiếp theo tọa độ 3D
+  // Vân sợi vải chân thực + độ sâu nếp gấp theo độ cong bề mặt
   float weaveMod = 0.0;
   if (sfWeave > 2.5) {
-    // Len / thun gân dọc mềm
-    float rib = sin(atan(vSfPos.z, vSfPos.x) * 86.0);
-    weaveMod = rib * 0.042;
+    // Len / thun gân dọc nổi khối
+    float rib = sin(atan(vSfPos.z, vSfPos.x) * 104.0);
+    float fine = sin(vSfPos.y * 520.0) * 0.25;
+    weaveMod = rib * 0.052 + fine * 0.015;
   } else if (sfWeave > 1.5) {
-    // Cotton / piqué mịn
-    float wx = sin(vSfPos.x * 420.0 + vSfPos.z * 180.0);
-    float wy = sin(vSfPos.y * 420.0);
-    weaveMod = (wx * wy) * 0.018;
+    // Cotton jersey / piqué dệt mắt nhỏ tự nhiên
+    float wx = sin(vSfPos.x * 540.0 + vSfPos.z * 260.0);
+    float wy = sin(vSfPos.y * 540.0);
+    float slub = sin(vSfPos.y * 92.0 + vSfPos.x * 18.0) * 0.008;
+    weaveMod = (wx * wy) * 0.022 + slub;
   } else if (sfWeave > 0.5) {
-    // Denim / Linen dệt chéo
-    float diag = sin((vSfPos.x + vSfPos.y + vSfPos.z) * 340.0);
-    weaveMod = diag * 0.026;
+    // Denim / Linen dệt chéo (twill) rõ sợi
+    float diag = sin((vSfPos.x * 1.1 + vSfPos.y * 1.25 + vSfPos.z) * 440.0);
+    float warp = sin(vSfPos.x * 260.0 + vSfPos.z * 260.0) * 0.35;
+    weaveMod = diag * 0.032 + warp * 0.014;
   }
-  diffuseColor.rgb = clamp(diffuseColor.rgb * (1.0 + weaveMod), 0.0, 1.0);
+  // Bóng khe nếp gấp tự nhiên (cavity shading) giúp vải sáng lẫn vải đen đều hiện rõ khối 3D
+  vec3 nUnit = normalize(vSfNorm);
+  float foldCurve = clamp((length(dFdx(nUnit)) + length(dFdy(nUnit))) * 1.5, 0.0, 0.16);
+  // Đường chỉ may viền gấu đôi & đường may sườn tinh tế
+  float stitchShade = 0.0;
+  if (sfSeamOn > 0.5 && sfHeat < 0.5) {
+    float hemDist = abs((vSfPos.y - sfHemY) - 0.014);
+    float hemDist2 = abs((vSfPos.y - sfHemY) - 0.018);
+    float dash = step(0.32, fract((vSfPos.x + vSfPos.z) * 165.0));
+    if (hemDist < 0.0012 || hemDist2 < 0.001) stitchShade -= 0.085 * dash;
+    // Đường may sườn hai bên thân (|z| gần trục bên)
+    float sideLine = smoothstep(0.0035, 0.0006, abs(vSfPos.z)) * smoothstep(0.07, 0.13, abs(vSfPos.x));
+    float sideDash = 0.55 + 0.45 * step(0.35, fract(vSfPos.y * 165.0));
+    stitchShade -= sideLine * 0.065 * sideDash;
+  }
+  diffuseColor.rgb = clamp(diffuseColor.rgb * (1.0 + weaveMod - foldCurve * 0.48 + stitchShade), 0.0, 1.0);
   // Chiếu mượt ảnh sản phẩm người dùng tải lên vào mặt trước trang phục 3D
   if (sfFrontOn > 0.5 && vSfPos.z > 0.015 && vSfNorm.z > 0.18) {
     float u = (vSfPos.x / max(sfFrontBox.x, 0.05)) * 0.5 + 0.5;
@@ -324,58 +393,611 @@ function patchClothMaterial(material, cacheTag = "std") {
     hc = mix(hc, sfHeatC3, smoothstep(sfHeatY.y, sfHeatY.z, y));
     hc = mix(hc, sfHeatC4, smoothstep(sfHeatY.z, sfHeatY.w, y));
     diffuseColor.rgb = mix(diffuseColor.rgb, hc, 0.86);
+  } else {
+    // Nếp căng nhẹ khi vùng áo/quần bị chật để dễ nhận biết ngay cả khi chưa bật Vùng ôm rộng
+    float tChest = sfTight.x * exp(-pow((vSfPos.y - sfHeatY.z) / 0.09, 2.0));
+    float tWaist = sfTight.y * exp(-pow((vSfPos.y - sfHeatY.y) / 0.08, 2.0));
+    float tHip = sfTight.z * exp(-pow((vSfPos.y - sfHeatY.x) / 0.09, 2.0));
+    float tightMask = clamp(max(tChest, max(tWaist, tHip)), 0.0, 1.0);
+    if (tightMask > 0.02) {
+      float pullCrease = sin(vSfPos.y * 175.0 + abs(vSfPos.x) * 32.0) * 0.065 * tightMask;
+      diffuseColor.rgb = clamp(diffuseColor.rgb * (1.0 + pullCrease), 0.0, 1.0);
+    }
   }`);
   };
-  material.customProgramCacheKey = () => `safefit-cloth-v3-${cacheTag}`;
+  material.customProgramCacheKey = () => `safefit-cloth-v5-${cacheTag}`;
   return material;
 }
 
-// Kiểu tóc khối tối giản phong cách manơcanh showroom (lộ gọn khuôn mặt sứ thanh lịch cho cả Nữ và Nam)
-function addSculptedHair(body, group, hairMat) {
-  const H = body.H;
-  const hs = body.male ? 1.04 : 1;
-  const headY = H - 0.064 * H * hs;
-  const headZ = 0.008 * H;
-  const rx = 0.0485 * H * hs;
-  const ry = 0.065 * H * hs;
-  const rz = 0.058 * H * hs;
+// Shader da người tự nhiên: tạo bóng khe nhẹ (hõm xương quai xanh, kẽ ngón tay/chân, vành tai) & sắc da hồng hào
+function patchSkinMaterial(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = "varying vec3 vSkinPos;\nvarying vec3 vSkinNorm;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSkinPos = transformed;\n  vSkinNorm = normalize(normal);");
+    shader.fragmentShader = "varying vec3 vSkinPos;\nvarying vec3 vSkinNorm;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  vec3 sn = normalize(vSkinNorm);
+  float crease = clamp((length(dFdx(sn)) + length(dFdy(sn))) * 1.15, 0.0, 0.14);
+  // Ửng ấm nhẹ ở các vùng khe/nếp gấp (giả lập tán xạ dưới da subsurface scattering)
+  vec3 warmShadow = diffuseColor.rgb * vec3(0.92, 0.83, 0.79);
+  diffuseColor.rgb = mix(diffuseColor.rgb, warmShadow, crease * 2.1);
+  // Hạt da cực mịn chống cảm giác nhựa phẳng
+  float micro = (sin(vSkinPos.x * 900.0) * sin(vSkinPos.y * 900.0 + vSkinPos.z * 700.0)) * 0.007;
+  diffuseColor.rgb = clamp(diffuseColor.rgb * (1.0 + micro), 0.0, 1.0);`);
+  };
+  material.customProgramCacheKey = () => "safefit-skin-v2";
+  return material;
+}
 
+// Shader tóc: tạo ánh sợi dọc mềm mượt tự nhiên thay vì khối nhựa trơn
+function patchHairMaterial(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = "varying vec3 vHairPos;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vHairPos = transformed;");
+    shader.fragmentShader = "varying vec3 vHairPos;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  float ang = atan(vHairPos.z, vHairPos.x);
+  float strand = sin(ang * 140.0 + vHairPos.y * 32.0) * 0.075 + sin(ang * 290.0 - vHairPos.y * 18.0) * 0.04;
+  diffuseColor.rgb = clamp(diffuseColor.rgb * (1.0 + strand), 0.0, 1.0);`);
+  };
+  material.customProgramCacheKey = () => "safefit-hair-v2";
+  return material;
+}
+
+// Dò chính xác mặt bề mặt SDF theo trục Z để đặt mũi, mắt, môi bám khít 100% lên khuôn mặt
+function findSurfaceZ(sdf, x, y, zStart, zMin) {
+  let prevZ = zStart;
+  let prevD = sdf(x, y, prevZ);
+  const steps = 26;
+  for (let i = 1; i <= steps; i++) {
+    const z = lerp(zStart, zMin, i / steps);
+    const d = sdf(x, y, z);
+    if (d <= 0) {
+      let lo = z, hi = prevZ;
+      for (let k = 0; k < 6; k++) {
+        const mid = (lo + hi) * 0.5;
+        if (sdf(x, y, mid) <= 0) lo = mid; else hi = mid;
+      }
+      return (lo + hi) * 0.5;
+    }
+    prevZ = z;
+    prevD = d;
+  }
+  return prevD < 0 ? zMin : zStart;
+}
+
+// Dựng khuôn mặt điêu khắc thực tế (mũi, mắt có mí/tròng, lông mày, môi tự nhiên, tai có vành & dái tai)
+function addRealisticFaceAndEars(body, sdf, group, mats) {
+  const H = body.H;
+  const { headC, hs, rx, ry, rz } = body.headMeta;
+  const male = body.male;
+  const faceGroup = new THREE.Group();
+  const zProbeStart = headC.z + rz * 1.45;
+  const zProbeMin = headC.z - rz * 0.2;
+  const surfZ = (x, y) => findSurfaceZ(sdf, x, y, zProbeStart, zProbeMin);
+
+  const addMesh = (geo, mat) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    faceGroup.add(m);
+    return m;
+  };
+
+  // 1. Sống mũi, chóp mũi & cánh mũi điêu khắc mượt liền vào da mặt
+  const noseTopY = headC.y + 0.002 * H * hs;
+  const noseTipY = headC.y - 0.0175 * H * hs;
+  const noseBaseY = headC.y - 0.0215 * H * hs;
+  const noseCurve = new THREE.CatmullRomCurve3([
+    new V3(0, noseTopY, surfZ(0, noseTopY) - 0.0018 * H),
+    new V3(0, lerp(noseTopY, noseTipY, 0.48), surfZ(0, lerp(noseTopY, noseTipY, 0.48)) + 0.0028 * H * hs),
+    new V3(0, noseTipY, surfZ(0, noseTipY) + (male ? 0.0082 : 0.0072) * H * hs),
+    new V3(0, noseBaseY, surfZ(0, noseBaseY) + 0.0015 * H * hs)
+  ]);
+  const noseR = (t) => {
+    const w = male ? 1.08 : 0.94;
+    if (t < 0.65) return lerp(0.0036, 0.0048, t / 0.65) * H * hs * w;
+    return lerp(0.0048, 0.0028, (t - 0.65) / 0.35) * H * hs * w;
+  };
+  addMesh(ringsToGeometry(tubeRings(noseCurve, noseR, { steps: 14, radial: 14, flat: 0.88, capStart: true, capEnd: true })), mats.skin);
+  // Hai cánh mũi (nostril alae) mềm mại
+  const tipZ = surfZ(0, noseTipY) + (male ? 0.0055 : 0.0046) * H * hs;
+  for (const side of [-1, 1]) {
+    const alaGeo = new THREE.SphereGeometry(0.0038 * H * hs, 14, 12);
+    alaGeo.scale(0.95, 0.72, 1.05);
+    const ala = addMesh(alaGeo, mats.skin);
+    ala.position.set(side * 0.0048 * H * hs, noseTipY - 0.0016 * H * hs, tipZ - 0.0022 * H * hs);
+  }
+
+  // 2. Đôi mắt thanh tú chuẩn tỉ lệ người thật (nhãn cầu ẩn nhẹ, tròng nâu tự nhiên, mí trên & lông mi, lông mày)
+  const eyeY = headC.y - 0.0005 * H * hs;
+  const eyeX = 0.0168 * H * hs;
+  for (const side of [-1, 1]) {
+    const ez = surfZ(side * eyeX, eyeY);
+    // Tròng trắng mắt (sclera) đặt ẩn nhẹ dưới mặt da tạo độ sâu tự nhiên
+    const scleraGeo = new THREE.SphereGeometry(0.0056 * H * hs, 16, 12);
+    scleraGeo.scale(1.15, 0.68, 0.55);
+    const sclera = addMesh(scleraGeo, mats.sclera);
+    sclera.position.set(side * eyeX, eyeY, ez - 0.001 * H * hs);
+    sclera.rotation.y = side * 0.24;
+
+    // Tròng đen / mống mắt nâu sẫm tự nhiên
+    const irisGeo = new THREE.SphereGeometry(0.0031 * H * hs, 14, 12);
+    irisGeo.scale(1.0, 0.96, 0.45);
+    const iris = addMesh(irisGeo, mats.iris);
+    iris.position.set(side * eyeX, eyeY - 0.0002 * H * hs, ez + 0.0012 * H * hs);
+    iris.rotation.y = side * 0.22;
+
+    // Nếp mí mắt trên (eyelid fold) bằng da thật ôm vòng cung mắt
+    const lidPts = [];
+    const lashPts = [];
+    for (let i = 0; i <= 8; i++) {
+      const u = i / 8;
+      const lx = side * (eyeX + lerp(-0.0068, 0.0072, u) * H * hs);
+      const arch = Math.sin(u * Math.PI);
+      const ly = eyeY + (0.0022 + 0.0024 * arch) * H * hs;
+      const lz = surfZ(lx, ly);
+      lidPts.push(new V3(lx, ly + 0.0016 * H * hs, lz + 0.0004 * H * hs));
+      lashPts.push(new V3(lx, ly - 0.0004 * H * hs, lz + 0.0013 * H * hs));
+    }
+    addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lidPts), 12, 0.0014 * H * hs, 8, false), mats.skin);
+    addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lashPts), 14, (male ? 0.00085 : 0.00105) * H * hs, 8, false), mats.brow);
+
+    // Hàng lông mày dáng cong tự nhiên theo xương chân mày
+    const browPts = [];
+    for (let i = 0; i <= 8; i++) {
+      const u = i / 8;
+      const bx = side * (eyeX + lerp(-0.0092, 0.0115, u) * H * hs);
+      const peak = Math.sin(Math.pow(u, 0.82) * Math.PI);
+      const by = eyeY + ((male ? 0.0085 : 0.0096) + (male ? 0.0022 : 0.0036) * peak) * H * hs;
+      const bz = surfZ(bx, by) + 0.0006 * H * hs;
+      browPts.push(new V3(bx, by, bz));
+    }
+    const browCurve = new THREE.CatmullRomCurve3(browPts);
+    const browR = (t) => (male ? 0.0016 : 0.00125) * H * hs * lerp(0.85, 1.0, Math.sin(t * Math.PI)) * (1 - 0.45 * Math.pow(t, 2));
+    addMesh(ringsToGeometry(tubeRings(browCurve, browR, { steps: 12, radial: 8, flat: 0.72, capStart: true, capEnd: true })), mats.brow);
+  }
+
+  // 3. Đôi môi thanh thoát có đường tim môi trên (Cupid's bow) và độ căng mềm môi dưới
+  const mouthY = headC.y - 0.0325 * H * hs;
+  const mouthHalfW = (male ? 0.0138 : 0.0128) * H * hs;
+  const upperLipPts = [];
+  const lowerLipPts = [];
+  for (let i = 0; i <= 12; i++) {
+    const u = i / 12;
+    const s = (u - 0.5) * 2; // -1..1
+    const mx = s * mouthHalfW;
+    const cupid = (1 - Math.abs(s)) * 0.0012 * H * hs - Math.exp(-s * s * 22) * 0.001 * H * hs;
+    const uy = mouthY + 0.0016 * H * hs + cupid - s * s * 0.0012 * H * hs;
+    const ly = mouthY - 0.0021 * H * hs + s * s * 0.0015 * H * hs;
+    upperLipPts.push(new V3(mx, uy, surfZ(mx, uy) + (1 - s * s * 0.7) * 0.0016 * H * hs));
+    lowerLipPts.push(new V3(mx, ly, surfZ(mx, ly) + (1 - s * s * 0.65) * 0.0019 * H * hs));
+  }
+  const uCurve = new THREE.CatmullRomCurve3(upperLipPts);
+  const lCurve = new THREE.CatmullRomCurve3(lowerLipPts);
+  addMesh(ringsToGeometry(tubeRings(uCurve, (t) => (0.001 + 0.0017 * Math.sin(t * Math.PI)) * H * hs, { steps: 16, radial: 10, flat: 0.72, capStart: true, capEnd: true })), mats.lip);
+  addMesh(ringsToGeometry(tubeRings(lCurve, (t) => (0.001 + 0.0022 * Math.sin(t * Math.PI)) * H * hs, { steps: 16, radial: 10, flat: 0.78, capStart: true, capEnd: true })), mats.lip);
+
+  // 4. Hai tai giải phẫu hai bên (vành tai chữ C + loa tai + dái tai)
+  const earY = headC.y - 0.008 * H * hs;
+  const earZ = headC.z - 0.003 * H * hs;
+  for (const side of [-1, 1]) {
+    const earG = new THREE.Group();
+    earG.position.set(side * rx * 0.94, earY, earZ);
+    earG.rotation.y = side * -0.34;
+    earG.rotation.z = side * -0.1;
+
+    // Đĩa loa tai
+    const shellGeo = new THREE.SphereGeometry(0.0115 * H * hs, 16, 12);
+    shellGeo.scale(0.32, 1.38, 0.78);
+    const shell = new THREE.Mesh(shellGeo, mats.skin);
+    shell.castShadow = true; shell.receiveShadow = true;
+    earG.add(shell);
+
+    // Vành tai cong (helix) chạy quanh rìa trên và sau tai
+    const helixPts = [];
+    for (let i = 0; i <= 12; i++) {
+      const a = lerp(-0.55, Math.PI * 1.18, i / 12);
+      helixPts.push(new V3(side * 0.0022 * H * hs, Math.sin(a) * 0.0155 * H * hs, -Math.cos(a) * 0.0088 * H * hs));
+    }
+    const helix = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPts), 16, 0.0022 * H * hs, 8, false), mats.skin);
+    helix.castShadow = true; helix.receiveShadow = true;
+    earG.add(helix);
+
+    // Dái tai mềm phía dưới
+    const lobeGeo = new THREE.SphereGeometry(0.0046 * H * hs, 12, 10);
+    lobeGeo.scale(0.65, 1.08, 0.85);
+    const lobe = new THREE.Mesh(lobeGeo, mats.skin);
+    lobe.position.set(side * 0.0012 * H * hs, -0.0135 * H * hs, 0.0015 * H * hs);
+    lobe.castShadow = true; lobe.receiveShadow = true;
+    earG.add(lobe);
+
+    faceGroup.add(earG);
+  }
+
+  group.add(faceGroup);
+}
+
+// Kiểu tóc điêu khắc nhiều lớp tự nhiên (phân ngôi, lọn tóc ôm thái dương & búi thấp xoắn cho Nữ; tóc tỉa layer rẽ ngôi gọn cho Nam)
+function addRealisticHair(body, group, hairMat) {
+  const H = body.H;
+  const { headC, hs, rx, ry, rz } = body.headMeta;
+  const headY = headC.y, headZ = headC.z;
   const hairGroup = new THREE.Group();
-  // Chỏm tóc ôm đỉnh và gáy (góc mở < 82° + nghiêng ra sau để để lộ hoàn toàn vầng trán & khuôn mặt)
-  const capGeo = new THREE.SphereGeometry(1, 32, 24, 0, TAU, 0, body.male ? Math.PI * 0.43 : Math.PI * 0.48);
-  capGeo.scale(rx * 1.045, ry * 1.03, rz * 1.055);
-  const cap = new THREE.Mesh(capGeo, hairMat);
-  cap.position.set(0, headY + 0.006 * H, headZ - 0.008 * H);
-  cap.rotation.x = body.male ? -0.34 : -0.44;
-  cap.castShadow = true;
-  hairGroup.add(cap);
+  const addHairMesh = (geo) => {
+    const m = new THREE.Mesh(geo, hairMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    hairGroup.add(m);
+    return m;
+  };
+
+  // Lớp nền ôm sát da đầu (nghiêng ra sau để lộ tự nhiên đường chân tóc & trán)
+  const capGeo = new THREE.SphereGeometry(1, 36, 26, 0, TAU, 0, body.male ? Math.PI * 0.5 : Math.PI * 0.54);
+  capGeo.scale(rx * (body.male ? 1.055 : 1.07), ry * (body.male ? 1.035 : 1.045), rz * (body.male ? 1.06 : 1.075));
+  const cap = addHairMesh(capGeo);
+  cap.position.set(0, headY + (body.male ? 0.003 : 0.006) * H * hs, headZ - (body.male ? 0.006 : 0.007) * H * hs);
+  cap.rotation.x = body.male ? -0.26 : -0.4;
 
   if (!body.male) {
-    // Dáng Nữ: khối tóc ôm gọn hai bên thái dương & gáy + búi tóc thấp thanh lịch sau gáy
-    const backGeo = new THREE.SphereGeometry(1, 26, 20);
-    backGeo.scale(rx * 0.99, ry * 0.84, rz * 0.86);
-    const back = new THREE.Mesh(backGeo, hairMat);
-    back.position.set(0, headY - 0.006 * H, headZ - rz * 0.34);
-    back.castShadow = true;
-    hairGroup.add(back);
+    // Nữ: tóc rẽ ngôi lệch mềm + các dải tóc ôm thái dương vén gọn sau tai + búi chignon xoắn nhiều lọn ở gáy (không đè cổ áo!)
+    const partX = 0.008 * H * hs;
+    for (const side of [-1, 1]) {
+      // 3 lớp lọn tóc chính mỗi bên chạy từ ngôi đỉnh đầu → thái dương → sau tai → chụm về gáy
+      for (let layer = 0; layer < 3; layer++) {
+        const zOff = (-0.006 - layer * 0.016) * H * hs;
+        const yOff = (0.004 - layer * 0.003) * H * hs;
+        const xSpread = 1.05 + layer * 0.03;
+        const curve = new THREE.CatmullRomCurve3([
+          new V3(partX * (1 - layer * 0.35), headY + ry * 0.99 + yOff, headZ + rz * 0.25 + zOff),
+          new V3(side * rx * (0.78 + layer * 0.08), headY + ry * 0.72 + yOff, headZ + rz * 0.42 + zOff * 0.8),
+          new V3(side * rx * xSpread, headY + ry * 0.18, headZ + rz * (0.14 - layer * 0.16)),
+          new V3(side * rx * 0.94, headY - ry * 0.28, headZ - rz * (0.46 + layer * 0.1)),
+          new V3(side * rx * 0.22, headY - ry * 0.38, headZ - rz * 1.03)
+        ]);
+        const rFn = (t) => (0.0115 + 0.0045 * Math.sin(t * Math.PI)) * H * hs * (1 - layer * 0.08);
+        addHairMesh(ringsToGeometry(tubeRings(curve, rFn, { steps: 20, radial: 12, flat: 0.56, capStart: true, capEnd: true })));
+      }
+      // Lọn tóc mai mảnh rủ nhẹ bên thái dương
+      const wisp = new THREE.CatmullRomCurve3([
+        new V3(side * rx * 0.76, headY + ry * 0.42, headZ + rz * 0.52),
+        new V3(side * rx * 0.96, headY + ry * 0.06, headZ + rz * 0.28),
+        new V3(side * rx * 0.93, headY - ry * 0.34, headZ + rz * 0.04)
+      ]);
+      addHairMesh(ringsToGeometry(tubeRings(wisp, (t) => lerp(0.0045, 0.0018, t) * H * hs, { steps: 10, radial: 8, flat: 0.65, capStart: true, capEnd: true })));
+    }
 
-    const bunGeo = new THREE.SphereGeometry(0.029 * H, 22, 18);
-    bunGeo.scale(1.08, 0.92, 0.84);
-    const bun = new THREE.Mesh(bunGeo, hairMat);
-    bun.position.set(0, headY - 0.022 * H, headZ - rz * 1.06);
-    bun.castShadow = true;
-    hairGroup.add(bun);
+    // Khối tóc sau đầu ôm trọn hộp sọ
+    const backGeo = new THREE.SphereGeometry(1, 28, 22);
+    backGeo.scale(rx * 1.03, ry * 0.86, rz * 0.88);
+    const back = addHairMesh(backGeo);
+    back.position.set(0, headY - 0.005 * H * hs, headZ - rz * 0.34);
+
+    // Búi chignon thấp sau gáy gồm 3 vòng tóc xoắn đan nhau chân thực
+    const bunC = new V3(0, headY - 0.022 * H * hs, headZ - rz * 1.07);
+    const coreGeo = new THREE.SphereGeometry(0.026 * H * hs, 20, 16);
+    coreGeo.scale(1.12, 0.9, 0.84);
+    const core = addHairMesh(coreGeo);
+    core.position.copy(bunC);
+    for (let k = 0; k < 3; k++) {
+      const coilPts = [];
+      const phase = k * (TAU / 3);
+      for (let i = 0; i <= 18; i++) {
+        const a = (i / 18) * TAU + phase;
+        const rr = 0.021 * H * hs;
+        coilPts.push(new V3(
+          bunC.x + Math.cos(a) * rr * 1.15,
+          bunC.y + Math.sin(a) * rr * 0.88,
+          bunC.z - 0.008 * H * hs + Math.sin(a * 2 + phase) * 0.005 * H * hs
+        ));
+      }
+      addHairMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coilPts, true), 28, 0.0078 * H * hs, 10, true));
+    }
   } else {
-    // Dáng Nam: khối tóc gọn phía trên đỉnh và sau đầu, không che trán
-    const crownGeo = new THREE.SphereGeometry(1, 24, 16);
-    crownGeo.scale(rx * 0.95, ry * 0.36, rz * 0.78);
-    const crown = new THREE.Mesh(crownGeo, hairMat);
-    crown.position.set(0, headY + ry * 0.72, headZ - rz * 0.04);
-    crown.rotation.x = -0.18;
-    crown.castShadow = true;
-    hairGroup.add(crown);
+    // Nam: kiểu tóc ngắn rẽ ngôi 7/3 tự nhiên phong cách Hàn/editorial (ôm sát đầu, gọn gáy & mai tai, mái phẩy nhẹ mềm mại)
+    // 1. Khối tóc gáy ôm gọn đầu (taper fade sạch sẽ sau tai & gáy)
+    const backTaper = new THREE.SphereGeometry(1, 28, 20);
+    backTaper.scale(rx * 1.0, ry * 0.72, rz * 0.86);
+    const bt = addHairMesh(backTaper);
+    bt.position.set(0, headY - 0.005 * H * hs, headZ - rz * 0.24);
+
+    // 2. Hai khối mái rẽ ngôi 7/3 ôm mượt dáng hộp sọ (không phồng cao hay nhô ra trước trán)
+    const majorGeo = new THREE.SphereGeometry(1, 28, 18, 0, TAU, 0, Math.PI * 0.56);
+    majorGeo.scale(rx * 0.8, ry * 0.34, rz * 0.84);
+    const major = addHairMesh(majorGeo);
+    major.position.set(rx * 0.23, headY + ry * 0.72, headZ + rz * 0.03);
+    major.rotation.set(0.06, 0, -0.26);
+
+    const minorGeo = new THREE.SphereGeometry(1, 24, 16, 0, TAU, 0, Math.PI * 0.52);
+    minorGeo.scale(rx * 0.52, ry * 0.28, rz * 0.76);
+    const minor = addHairMesh(minorGeo);
+    minor.position.set(-rx * 0.45, headY + ry * 0.66, headZ + rz * 0.0);
+    minor.rotation.set(0.05, 0, 0.34);
+
+    // 3. Các lọn mái phẩy mềm bám sát đường cong trán (tạo độ tự nhiên ở chân tóc trước)
+    const partX = -rx * 0.32;
+    const bangsSpecs = [
+      // Bên phần mái lớn (70%) rủ nhẹ chéo sang phải
+      { x0: partX + rx * 0.04, x1: rx * 0.16, x2: rx * 0.42, yEnd: 0.46, zEnd: 0.82, r: 0.0054 },
+      { x0: partX + rx * 0.16, x1: rx * 0.42, x2: rx * 0.68, yEnd: 0.43, zEnd: 0.70, r: 0.0056 },
+      { x0: partX + rx * 0.32, x1: rx * 0.64, x2: rx * 0.88, yEnd: 0.38, zEnd: 0.50, r: 0.0052 },
+      // Bên phần mái nhỏ (30%) ôm nhẹ sang thái dương trái
+      { x0: partX - rx * 0.04, x1: -rx * 0.58, x2: -rx * 0.84, yEnd: 0.42, zEnd: 0.60, r: 0.0052 },
+      { x0: partX - rx * 0.14, x1: -rx * 0.72, x2: -rx * 0.94, yEnd: 0.34, zEnd: 0.42, r: 0.0048 }
+    ];
+    for (const b of bangsSpecs) {
+      const curve = new THREE.CatmullRomCurve3([
+        new V3(b.x0, headY + ry * 0.94, headZ + rz * 0.28),
+        new V3(b.x1, headY + ry * 0.76, headZ + rz * (b.zEnd + 0.05)),
+        new V3(b.x2, headY + ry * b.yEnd, headZ + rz * b.zEnd)
+      ]);
+      const rFn = (t) => b.r * H * hs * lerp(1.05, 0.36, Math.pow(t, 1.35));
+      addHairMesh(ringsToGeometry(tubeRings(curve, rFn, { steps: 12, radial: 10, flat: 0.46, capStart: true, capEnd: true })));
+    }
+
+    // 4. Lọn tóc đỉnh đầu vuốt xuôi nhẹ về sau tạo khối layer mềm khi nhìn nghiêng & sau
+    for (let i = 0; i < 4; i++) {
+      const u = i / 3;
+      const sx = lerp(-rx * 0.22, rx * 0.52, u);
+      const curve = new THREE.CatmullRomCurve3([
+        new V3(sx, headY + ry * 0.94, headZ + rz * 0.22),
+        new V3(sx * 1.05, headY + ry * 0.96, headZ - rz * 0.22),
+        new V3(sx * 0.92, headY + ry * 0.68, headZ - rz * 0.74)
+      ]);
+      addHairMesh(ringsToGeometry(tubeRings(curve, (t) => (0.0052 + 0.0018 * Math.sin(t * Math.PI)) * H * hs, { steps: 12, radial: 8, flat: 0.48, capStart: true, capEnd: true })));
+    }
+
+    // 5. Phần mai tóc ôm sát thái dương nối liền mượt xuống trước tai (không tách rời)
+    for (const side of [-1, 1]) {
+      const templeGeo = new THREE.SphereGeometry(1, 16, 12);
+      templeGeo.scale(rx * 0.14, ry * 0.36, rz * 0.22);
+      const temple = addHairMesh(templeGeo);
+      temple.position.set(side * rx * 0.91, headY + ry * 0.18, headZ + rz * 0.12);
+      temple.rotation.z = side * 0.12;
+      temple.rotation.y = side * -0.18;
+    }
   }
   group.add(hairGroup);
+}
+
+// Dựng bàn tay thật 5 ngón tách rõ (lòng bàn tay giải phẫu + ngón cái đối diện + 4 ngón cong tự nhiên có khớp & móng tay)
+function addRealisticHands(body, arms, group, mats) {
+  const H = body.H;
+  const wristR = body.armRad(1);
+  const handsGroup = new THREE.Group();
+  const addPart = (geo, mat) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    handsGroup.add(m);
+    return m;
+  };
+
+  for (const arm of arms) {
+    const side = arm.side;
+    const W = arm.W;
+    const dir = arm.dir.clone().normalize();
+    const out = new V3(side, 0, 0);
+    const thick = out.clone().addScaledVector(dir, -out.dot(dir)).normalize(); // mu bàn tay (hướng ra ngoài)
+    const across = new V3().crossVectors(dir, thick).normalize();               // chiều ngang bàn tay
+    if (across.z < 0) across.negate();                                          // +across hướng ra trước (phía ngón cái)
+
+    const pt = (d, a, t) => W.clone().addScaledVector(dir, d).addScaledVector(across, a).addScaledVector(thick, t);
+
+    // 1. Lòng bàn tay & mu bàn tay nối mượt từ cổ tay (lồng sâu 1.2cm vào cổ tay SDF để không hở khớp)
+    const palmLen = 0.052 * H;
+    const palmRings = [];
+    const nLen = 14, nRad = 24;
+    for (let i = 0; i <= nLen; i++) {
+      const u = i / nLen;
+      const d = lerp(-0.012 * H, palmLen, u);
+      // Chiều rộng ngang (across) nở từ cổ tay ra khớp đốt bàn ngón
+      const halfW = lerp(wristR * 1.02, 0.022 * H, smoothstep(0.05, 0.85, u)) * (u > 0.88 ? lerp(1, 0.91, (u - 0.88) / 0.12) : 1);
+      // Độ dày mu-lòng (thick) dẹt dần từ cổ tay tròn sang lòng bàn tay thanh thoát
+      const halfT = lerp(wristR * 0.95, 0.0076 * H, smoothstep(0.0, 0.78, u)) * (u > 0.88 ? lerp(1, 0.82, (u - 0.88) / 0.12) : 1);
+      const ring = [];
+      for (let j = 0; j < nRad; j++) {
+        const ang = (j / nRad) * TAU;
+        const ca = Math.cos(ang), st = Math.sin(ang); // ca: along across (+thumb, -pinky); st: along thick (+dorsal, -palm)
+        // Gò ngón cái (thenar eminence) đầy nhẹ ở phía +across, -thick
+        const thenar = Math.max(0, ca) * Math.max(0, -st) * Math.sin(clamp(u * 1.25, 0, 1) * Math.PI) * 0.0042 * H;
+        // Hõm nhẹ giữa lòng bàn tay (palmar cup)
+        const cup = -Math.max(0, -st) * (1 - ca * ca) * smoothstep(0.25, 0.75, u) * 0.0018 * H;
+        // Khớp đốt bàn ngón (knuckles) nổi nhẹ ở mu bàn tay gần u = 0.9
+        const knuckle = Math.max(0, st) * Math.exp(-Math.pow((u - 0.9) / 0.09, 2)) * (0.5 + 0.5 * Math.cos(ca * Math.PI * 3.5)) * 0.0012 * H;
+        const aPos = ca * halfW;
+        const tPos = st * halfT - thenar + cup + knuckle;
+        // Đỉnh khớp ngón hơi vòm tự nhiên (ngón giữa nhô xa nhất, ngón út thụt nhẹ)
+        const archD = u > 0.5 ? (u - 0.5) * 2 * (0.0025 * H * (1 - Math.pow(ca - 0.1, 2)) - 0.003 * H * Math.max(0, -ca)) : 0;
+        ring.push(pt(d + archD, aPos, tPos));
+      }
+      palmRings.push(ring);
+    }
+    // Nắp bo tròn cuối lòng bàn tay để không bị hở giữa các khe ngón
+    palmRings.push(Array.from({ length: nRad }, (_, j) => {
+      const ang = (j / nRad) * TAU;
+      return pt(palmLen + 0.002 * H, Math.cos(ang) * 0.014 * H, Math.sin(ang) * 0.003 * H);
+    }));
+    addPart(ringsToGeometry(palmRings, true), mats.skin);
+
+    // Hàm tạo 1 ngón tay gồm 3 đốt cong tự nhiên + móng tay ở đầu đốt cuối
+    const buildFinger = (baseD, baseA, baseT, len, baseR, curls, fanAcross, hasNail = true) => {
+      const p0 = pt(baseD - 0.005 * H, baseA, baseT);
+      const p1 = pt(baseD + len * 0.08, baseA + fanAcross * 0.001 * H, baseT);
+      let cur = p1.clone();
+      const segs = [0.42, 0.32, 0.26];
+      const pts = [p0, p1];
+      let fDir = dir.clone().addScaledVector(across, fanAcross).normalize();
+      for (let s = 0; s < 3; s++) {
+        fDir = fDir.clone().addScaledVector(thick, -curls[s]).normalize();
+        cur = cur.clone().addScaledVector(fDir, len * segs[s]);
+        pts.push(cur.clone());
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const radAt = (t) => {
+        const taper = lerp(1.06, 0.72, Math.pow(t, 0.9));
+        // Nổi nhẹ ở khớp PIP (t≈0.48) và DIP (t≈0.76)
+        const j1 = 0.075 * Math.exp(-Math.pow((t - 0.48) / 0.08, 2));
+        const j2 = 0.055 * Math.exp(-Math.pow((t - 0.76) / 0.07, 2));
+        return baseR * (taper + j1 + j2);
+      };
+      addPart(ringsToGeometry(tubeRings(curve, radAt, { steps: 16, radial: 12, flat: 0.94, capStart: true, capEnd: true })), mats.skin);
+      if (hasNail) {
+        const tipP = curve.getPoint(0.93);
+        const tipT = curve.getTangent(0.93).normalize();
+        const nailN = thick.clone().addScaledVector(tipT, -thick.dot(tipT)).normalize();
+        const nailR = radAt(0.93);
+        const nailGeo = new THREE.SphereGeometry(nailR * 0.76, 10, 8);
+        nailGeo.scale(0.85, 1.35, 0.35);
+        const nail = addPart(nailGeo, mats.nail);
+        nail.position.copy(tipP).addScaledVector(nailN, nailR * 0.72);
+        const nailX = new V3().crossVectors(tipT, nailN).normalize();
+        nail.setRotationFromMatrix(new THREE.Matrix4().makeBasis(nailX, tipT, nailN));
+      }
+    };
+
+    // 2. Bốn ngón tay (Trỏ, Giữa, Áp út, Út) với tỉ lệ độ dài & độ cong thả lỏng tự nhiên như người thật
+    const fingerSpecs = [
+      { a: +0.0156 * H, d: palmLen * 0.95, len: 0.044 * H, r: 0.0046 * H, curls: [0.14, 0.24, 0.22], fan: +0.065 }, // Trỏ
+      { a: +0.0052 * H, d: palmLen * 1.00, len: 0.049 * H, r: 0.0048 * H, curls: [0.18, 0.30, 0.26], fan: +0.015 }, // Giữa
+      { a: -0.0050 * H, d: palmLen * 0.96, len: 0.045 * H, r: 0.0045 * H, curls: [0.22, 0.36, 0.30], fan: -0.032 }, // Áp út
+      { a: -0.0144 * H, d: palmLen * 0.87, len: 0.035 * H, r: 0.0038 * H, curls: [0.26, 0.42, 0.34], fan: -0.085 }  // Út
+    ];
+    for (const f of fingerSpecs) buildFinger(f.d, f.a, -0.0005 * H, f.len, f.r, f.curls, f.fan, true);
+
+    // 3. Ngón cái (Thumb) tách tự nhiên ở phía trước lòng bàn tay, hơi khép nhẹ
+    const t0 = pt(0.014 * H, 0.012 * H, -0.0035 * H);
+    const td1 = dir.clone().multiplyScalar(0.76).addScaledVector(across, 0.56).addScaledVector(thick, -0.32).normalize();
+    const t1 = t0.clone().addScaledVector(td1, 0.019 * H);
+    const td2 = dir.clone().multiplyScalar(0.84).addScaledVector(across, 0.34).addScaledVector(thick, -0.42).normalize();
+    const t2 = t1.clone().addScaledVector(td2, 0.017 * H);
+    const td3 = dir.clone().multiplyScalar(0.86).addScaledVector(across, 0.14).addScaledVector(thick, -0.49).normalize();
+    const t3 = t2.clone().addScaledVector(td3, 0.014 * H);
+    const thumbCurve = new THREE.CatmullRomCurve3([t0, t1, t2, t3]);
+    const thumbRad = (t) => lerp(0.0074, 0.0046, Math.pow(t, 0.85)) * H * (1 + 0.07 * Math.exp(-Math.pow((t - 0.58) / 0.09, 2)));
+    addPart(ringsToGeometry(tubeRings(thumbCurve, thumbRad, { steps: 14, radial: 12, flat: 0.92, capStart: true, capEnd: true })), mats.skin);
+    // Móng ngón cái
+    const tTip = thumbCurve.getPoint(0.92), tTan = thumbCurve.getTangent(0.92).normalize();
+    const tNailN = across.clone().multiplyScalar(0.6).addScaledVector(thick, 0.8).normalize();
+    const tNailNOrth = tNailN.addScaledVector(tTan, -tNailN.dot(tTan)).normalize();
+    const tNailGeo = new THREE.SphereGeometry(0.0042 * H, 10, 8);
+    tNailGeo.scale(0.95, 1.32, 0.34);
+    const tNail = addPart(tNailGeo, mats.nail);
+    tNail.position.copy(tTip).addScaledVector(tNailNOrth, 0.0036 * H);
+    const tNailX = new V3().crossVectors(tTan, tNailNOrth).normalize();
+    tNail.setRotationFromMatrix(new THREE.Matrix4().makeBasis(tNailX, tTan, tNailNOrth));
+  }
+
+  group.add(handsGroup);
+}
+
+// Dựng bàn chân giải phẫu chi tiết (cổ chân có 2 mắt cá, gót chân, vòm gan bàn chân cong tự nhiên, mu bàn chân & 5 ngón chân có móng)
+function addRealisticFeet(body, group, mats) {
+  const H = body.H;
+  const ankleR = body.legR(1);
+  const feetGroup = new THREE.Group();
+  const addPart = (geo, mat) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    feetGroup.add(m);
+    return m;
+  };
+
+  for (const leg of body.legSides) {
+    const side = leg.side;
+    const ankle = leg.curve.getPoint(1);
+    const yaw = side * 0.105; // mũi chân hơi mở tự nhiên ~6 độ
+    const fw = new V3(Math.sin(yaw), 0, Math.cos(yaw));
+    // +lat luôn hướng ra mép ngoài (phía ngón út); -lat hướng vào mép trong (phía ngón cái & vòm chân)
+    const lat = new V3(side * Math.cos(yaw), 0, -side * Math.sin(yaw));
+    const base = new V3(ankle.x, 0, ankle.z);
+    const fp = (s, l, y) => base.clone().addScaledVector(fw, s).addScaledVector(lat, l).add(new V3(0, y, 0));
+
+    // 1. Khối chuyển tiếp cổ chân + 2 mắt cá chân (mắt cá trong cao hơn mắt cá ngoài đúng giải phẫu)
+    const collarGeo = new THREE.CylinderGeometry(ankleR * 0.99, ankleR * 1.06, 0.026 * H, 20);
+    const collar = addPart(collarGeo, mats.skin);
+    collar.position.copy(fp(-0.001 * H, 0, body.Y.ankle - 0.008 * H));
+
+    const medMalGeo = new THREE.SphereGeometry(0.0078 * H, 12, 10);
+    medMalGeo.scale(0.68, 1.05, 1.15);
+    const medMal = addPart(medMalGeo, mats.skin);
+    medMal.position.copy(fp(-0.002 * H, -(ankleR * 0.86), body.Y.ankle * 0.92));
+
+    const latMalGeo = new THREE.SphereGeometry(0.0072 * H, 12, 10);
+    latMalGeo.scale(0.65, 1.0, 1.12);
+    const latMal = addPart(latMalGeo, mats.skin);
+    latMal.position.copy(fp(-0.005 * H, ankleR * 0.84, body.Y.ankle * 0.78));
+
+    // 2. Thân bàn chân từ gót (s = -0.026*H) tới khớp bàn ngón (s = +0.068*H), có vòm gan chân phía trong
+    const sStart = -0.026 * H, sEnd = 0.068 * H;
+    const footRings = [];
+    const nS = 18, nR = 26;
+    for (let i = 0; i <= nS; i++) {
+      const u = i / nS;
+      const s = lerp(sStart, sEnd, u);
+      // Chiều rộng mép trong (-lat) và mép ngoài (+lat) bất đối xứng tự nhiên
+      const heelEnv = Math.pow(Math.sin(clamp(u / 0.16, 0, 1) * Math.PI * 0.5), 0.75);
+      const frontEnv = u > 0.86 ? lerp(1, 0.88, (u - 0.86) / 0.14) : 1;
+      const wIn = lerp(0.0155, 0.0218, smoothstep(0.18, 0.84, u)) * H * heelEnv * frontEnv;
+      const wOut = lerp(0.0155, 0.0235, smoothstep(0.16, 0.82, u)) * H * heelEnv * frontEnv;
+      // Độ cao mu bàn chân (dorsal): cao nhất ở cổ chân u≈0.26, dốc mượt về đầu ngón
+      const topY = (u < 0.28
+        ? lerp(0.016, 0.044, smoothstep(0.0, 0.28, u))
+        : lerp(0.044, 0.0155, Math.pow((u - 0.28) / 0.72, 0.82))) * H;
+      // Vòm gan chân (medial plantar arch): nhấc cong lên ~8mm ở mép trong giữa bàn chân
+      const archLift = Math.sin(clamp((u - 0.22) / 0.52, 0, 1) * Math.PI) * 0.0075 * H;
+      const ring = [];
+      for (let j = 0; j < nR; j++) {
+        const ang = (j / nR) * TAU;
+        const cl = Math.cos(ang), sy = Math.sin(ang); // cl < 0: medial (-lat), cl > 0: lateral (+lat)
+        const lPos = cl < 0 ? cl * wIn : cl * wOut;
+        const baseY = 0.001 + (cl < 0 ? archLift * Math.pow(-cl, 0.85) : 0.0008 * H * Math.sin(clamp((u - 0.25) / 0.45, 0, 1) * Math.PI));
+        const midY = (baseY + topY) * 0.5;
+        const halfH = Math.max((topY - baseY) * 0.5, 0.002 * H);
+        // Phần đáy bàn chân ép phẳng hơn khi chạm đất; phần mu tròn mượt
+        const shapedSy = sy < 0 ? -Math.pow(-sy, 0.65) : Math.pow(sy, 0.9);
+        const yPos = Math.max(0.0008, midY + shapedSy * halfH);
+        // Mép mũi bàn chân vát xéo tự nhiên (phía ngón cái dài hơn phía ngón út)
+        const sSkew = u > 0.65 ? (u - 0.65) / 0.35 * (-cl * 0.0065 * H) : 0;
+        ring.push(fp(s + sSkew, lPos, yPos));
+      }
+      footRings.push(ring);
+    }
+    // Đóng kín mũi bàn chân ở mặt trước khớp ngón
+    footRings.push(Array.from({ length: nR }, (_, j) => {
+      const ang = (j / nR) * TAU;
+      const cl = Math.cos(ang);
+      return fp(sEnd + 0.003 * H - cl * 0.005 * H, cl * 0.014 * H, 0.008 * H + Math.sin(ang) * 0.004 * H);
+    }));
+    addPart(ringsToGeometry(footRings, true), mats.skin);
+
+    // 3. Năm ngón chân (ngón cái đầy đặn → 4 ngón tiếp theo nhỏ dần theo đường cong giải phẫu + móng chân)
+    const toeSpecs = [
+      { s0: 0.068 * H, l: -0.0140 * H, len: 0.0255 * H, r: 0.0070 * H, yawIn: +0.02 }, // Ngón cái
+      { s0: 0.068 * H, l: -0.0038 * H, len: 0.0245 * H, r: 0.0046 * H, yawIn: -0.01 }, // Ngón 2
+      { s0: 0.065 * H, l: +0.0048 * H, len: 0.0215 * H, r: 0.0042 * H, yawIn: -0.04 }, // Ngón 3
+      { s0: 0.060 * H, l: +0.0124 * H, len: 0.0185 * H, r: 0.0038 * H, yawIn: -0.08 }, // Ngón 4
+      { s0: 0.054 * H, l: +0.0186 * H, len: 0.0148 * H, r: 0.0035 * H, yawIn: -0.14 }  // Ngón út
+    ];
+    for (const toe of toeSpecs) {
+      const yBase = toe.r * 1.05 + 0.001;
+      const tPts = [
+        fp(toe.s0 - 0.005 * H, toe.l, yBase + 0.0005 * H),
+        fp(toe.s0 + toe.len * 0.36, toe.l + toe.yawIn * toe.len * 0.3, yBase + 0.0012 * H),
+        fp(toe.s0 + toe.len * 0.74, toe.l + toe.yawIn * toe.len * 0.65, toe.r * 0.95 + 0.0008),
+        fp(toe.s0 + toe.len, toe.l + toe.yawIn * toe.len, toe.r * 0.88 + 0.0008)
+      ];
+      const tCurve = new THREE.CatmullRomCurve3(tPts);
+      const tRad = (t) => toe.r * lerp(1.02, 0.86, t) * (1 + 0.08 * Math.exp(-Math.pow((t - 0.88) / 0.14, 2)));
+      addPart(ringsToGeometry(tubeRings(tCurve, tRad, { steps: 10, radial: 10, flat: 0.92, capStart: true, capEnd: true })), mats.skin);
+      // Móng chân nhỏ gọn trên mặt mu đầu ngón
+      const tipP = tCurve.getPoint(0.88);
+      const nailGeo = new THREE.SphereGeometry(toe.r * 0.68, 8, 6);
+      nailGeo.scale(0.95, 0.34, 1.05);
+      const nail = addPart(nailGeo, mats.nail);
+      nail.position.copy(tipP).add(new V3(0, toe.r * 0.72, 0));
+      nail.rotation.y = yaw + toe.yawIn * 0.5;
+    }
+  }
+
+  group.add(feetGroup);
 }
 
 // Tạo bản đồ ánh sáng môi trường Studio mềm (PMREM) chạy 100% cục bộ không cần HDR bên ngoài
@@ -630,65 +1252,39 @@ function chainCones(curve, radiusAt, t0, t1, n) {
   return cones;
 }
 
-// Bàn tay kiểu mannequin: lòng bàn tay + bản ngón khép, cong nhẹ vào lòng + ngón cái tách nhẹ.
-// Các khối hòa mềm vào nhau nên đầu chi tròn, không gãy/nhọn ở độ phân giải lưới.
-function handParts(W, dir, side, H) {
-  const out = new V3(side, 0, 0);
-  const thick = out.clone().addScaledVector(dir, -out.dot(dir)).normalize();           // mu bàn tay (hướng ra ngoài)
-  const across = new V3().crossVectors(dir, thick).normalize();                         // ngang bàn tay
-  if (across.z < 0) across.negate();                                                     // hướng về phía trước (phía ngón cái)
-  const frame = (d) => {
-    const t = thick.clone().addScaledVector(d, -thick.dot(d)).normalize();
-    return [d, new V3().crossVectors(d, t).normalize(), t];
-  };
-  const palmLen = 0.056 * H;
-  const palm = makeEllipsoid(W.clone().addScaledVector(dir, palmLen * 0.48), dir, across, thick, palmLen * 0.56, 0.0215 * H, 0.0082 * H);
-  const base = W.clone().addScaledVector(dir, palmLen * 0.9).addScaledVector(thick, -0.001 * H);
-  const d1 = dir.clone().addScaledVector(thick, -0.2).normalize();
-  const [u1, v1, w1] = frame(d1);
-  const fingers = makeEllipsoid(base.clone().addScaledVector(d1, 0.021 * H), u1, v1, w1, 0.026 * H, 0.0195 * H, 0.0064 * H);
-  const tipBase = base.clone().addScaledVector(d1, 0.038 * H);
-  const d2 = dir.clone().addScaledVector(thick, -0.65).normalize();
-  const [u2, v2, w2] = frame(d2);
-  const tips = makeEllipsoid(tipBase.clone().addScaledVector(d2, 0.007 * H), u2, v2, w2, 0.0145 * H, 0.017 * H, 0.006 * H);
-  // Ngón cái áp theo mép lòng bàn tay, hơi khép vào trong (không chĩa ra như móc).
-  const tStart = W.clone().addScaledVector(dir, 0.022 * H).addScaledVector(across, 0.013 * H).addScaledVector(thick, -0.004 * H);
-  const tDir = dir.clone().multiplyScalar(0.92).addScaledVector(across, 0.22).addScaledVector(thick, -0.32).normalize();
-  const thumb = makeCone(tStart, tStart.clone().addScaledVector(tDir, 0.031 * H), 0.0068 * H, 0.0056 * H);
-  return { palm, fingers: [fingers, tips, thumb] };
-}
-
 function buildBodySDF(body, arms) {
   const { H, Y, zc, torsoR, yMin, yMax } = body;
   const torsoBox = [-body.shoulderHalf - 0.02, yMin - 0.01, -0.3, body.shoulderHalf + 0.02, yMax + 0.01, 0.3];
   const groups = [];
-  // Đầu trơn trung tính (không tóc / búi): hộp sọ + hàm thon, dùng chung cho Nữ và Nam.
-  const hs = body.male ? 1.04 : 1, X = new V3(1, 0, 0), UP = new V3(0, 1, 0), Z = new V3(0, 0, 1);
+  // Đầu điêu khắc (hộp sọ + quai hàm & cằm thật hòa mượt), sau đó gắn thêm mặt/tai/tóc độ phân giải cao.
+  const hs = body.male ? 1.035 : 1, X = new V3(1, 0, 0), UP = new V3(0, 1, 0);
   const headC = new V3(0, H - 0.064 * H * hs, 0.008 * H);
-  const tilt = new V3(0, Math.cos(0.08), Math.sin(0.08)), tiltZ = new V3(0, -Math.sin(0.08), Math.cos(0.08));
-  const headShape = makeEllipsoid(headC, X, tilt, tiltZ, 0.046 * H * hs, 0.064 * H * hs, 0.055 * H * hs);
-  headShape.taper = body.male ? 0.2 : 0.26;
-  groups.push({ kind: "head", items: [headShape], k: 0.03 });
+  const tilt = new V3(0, Math.cos(0.07), Math.sin(0.07)), tiltZ = new V3(0, -Math.sin(0.07), Math.cos(0.07));
+  const rx = 0.045 * H * hs, ry = 0.06 * H * hs, rz = 0.0545 * H * hs;
+  const headShape = makeEllipsoid(headC, X, tilt, tiltZ, rx, ry, rz);
+  headShape.taper = body.male ? 0.16 : 0.22;
+  const jawC = new V3(0, headC.y - 0.029 * H * hs, headC.z + 0.011 * H * hs);
+  const jawShape = makeEllipsoid(jawC, X, tilt, tiltZ, (body.male ? 0.032 : 0.029) * H * hs, 0.032 * H * hs, 0.038 * H * hs);
+  jawShape.taper = body.male ? 0.26 : 0.36;
+  body.headMeta = { headC, hs, rx, ry, rz };
+  groups.push({ kind: "head", items: [headShape, jawShape], blendItems: 0.022, k: 0.028 });
   for (const arm of arms) {
-    // Đầu bắp tay thu nhỏ trong vai: chỏm cầu của đoạn chi không trồi lên khỏi đường vai, phần bo mềm lo chỗ nối.
+    // Đầu bắp tay thu nhỏ trong vai; kết thúc gọn ở cổ tay để bàn tay 5 ngón độ phân giải cao gắn khít.
     const armSdfR = (t) => body.armRad(t) * lerp(0.6, 1, smoothstep(0, 0.12, t));
     const upper = chainCones(arm.curve, armSdfR, 0, 0.24, 6), lower = chainCones(arm.curve, body.armRad, 0.24, 1, 14);
-    const { palm, fingers } = handParts(arm.W, arm.dir, arm.side, H);
     groups.push({ kind: "limbTop", items: upper, k: 0.012 });
-    groups.push({ kind: "limb", items: lower, hand: { palm, fingers }, k: 0.014 });
+    groups.push({ kind: "limb", items: lower, k: 0.014 });
   }
   for (const leg of body.legSides) {
     const upper = chainCones(leg.curve, body.legR, 0, 0.2, 5), lower = chainCones(leg.curve, body.legR, 0.2, 1, 18);
+    // Đệm gót nhỏ ẩn trong cổ chân để hòa mượt sang bàn chân 5 ngón độ phân giải cao và giữ gấu quần không lẹm
     const ankle = leg.curve.getPoint(1);
-    const fw = new V3(Math.sin(leg.side * 0.12), 0, Math.cos(leg.side * 0.12));
-    const fx = new V3().crossVectors(UP, fw).normalize();
-    const foot = makeEllipsoid(new V3(ankle.x * 1.04, 0.006 * H, ankle.z + 0.03 * H), fx, UP, fw, 0.025 * H, 0.03 * H, 0.076 * H, true);
+    const heelCap = makeEllipsoid(new V3(ankle.x, 0.024 * H, ankle.z), X, UP, new V3(0, 0, 1), body.legR(1) * 0.96, 0.022 * H, body.legR(1) * 1.05, true);
     groups.push({ kind: "limbTop", items: upper, k: 0.012 });
-    groups.push({ kind: "limb", items: lower, foot, k: 0.022 });
+    groups.push({ kind: "limb", items: lower, foot: heelCap, k: 0.02 });
   }
   for (const g of groups) {
     const extra = [];
-    if (g.hand) extra.push(g.hand.palm, ...g.hand.fingers);
     if (g.foot) extra.push(g.foot);
     g.box = groupBox([...g.items, ...extra]);
   }
@@ -711,13 +1307,12 @@ function buildBodySDF(body, arms) {
       if (boxDist(g.box, x, y, z) > d + g.k) continue;
       let gd = Infinity;
       const items = g.items;
-      for (let ii = 0; ii < items.length; ii++) { const it = items[ii]; const v = it.l2 !== undefined ? coneDist(it, x, y, z) : ellDist(it, x, y, z); if (v < gd) gd = v; }
-      if (g.hand) {
-        let hd = ellDist(g.hand.palm, x, y, z);
-        for (const f of g.hand.fingers) hd = smin(hd, f.l2 !== undefined ? coneDist(f, x, y, z) : ellDist(f, x, y, z), 0.012);
-        gd = smin(gd, hd, 0.02);
+      for (let ii = 0; ii < items.length; ii++) {
+        const it = items[ii];
+        const v = it.l2 !== undefined ? coneDist(it, x, y, z) : ellDist(it, x, y, z);
+        gd = g.blendItems && ii > 0 ? smin(gd, v, g.blendItems) : Math.min(gd, v);
       }
-      if (g.foot) gd = smin(gd, ellDist(g.foot, x, y, z), 0.02);
+      if (g.foot) gd = smin(gd, ellDist(g.foot, x, y, z), 0.016);
       d = g.kind === "limb" ? Math.min(d, gd) : smin(d, gd, g.k);
     }
     return d;
@@ -882,14 +1477,17 @@ function buildFigure(params, mats) {
   body.legSides = legSides;
   const bodyLegS = sampleLeg(legSides[1].curve, body.legR);
 
+  const frontPhi = Math.PI / 2;
   // --- Phần dưới: quần hoặc chân váy (loại trừ nhau) ---
   let pantsUpperR = () => 0, pantsLegS = null, skirtR = () => 0, bottomTopY = 0;
+  let pantsHemY = 0, skirtHemY = 0;
   if (bottom === "pants") {
     const pw = isBottomProduct ? ratio(g.waist, body.waistC * 100, 1, 1.3, 1.03) : 1.03;
     const ph = isBottomProduct ? ratio(g.hip, body.hipC * 100, 1, 1.3, 1.06) : 1.06;
     const topY = Yf(L.waist - 0.015);
     const lengthM = isBottomProduct && Number(g.length) > 0 ? Number(g.length) / 100 : topY - Y.ankle * 0.75;
     const hemY = clamp(topY - lengthM, 0.035 * H, Yf(L.crotch - 0.05));
+    pantsHemY = hemY;
     // Vải quần: ống elip theo chu vi eo/mông của size; chỗ nào người lớn hơn thì vải căng theo người.
     const circAt = monotone([hipY, waistY], [body.hipC * ph, body.waistC * pw]);
     const crotchY = Y.crotch, lowHipY = Y.lowHip;
@@ -907,17 +1505,19 @@ function buildFigure(params, mats) {
           return Math.max(body.legR(t) * 1.05 + 0.008, rT * lerp(1, isBarrel ? 0.84 : 0.88, smoothstep(0, 1, t)) + barrelBulge);
         }
       : (t) => Math.max(body.legR(t) * 1.04 + 0.008, rT * (t < 0.45 ? lerp(1, 0.84, t / 0.45) : lerp(0.84, 0.8, (t - 0.45) / 0.55)));
-    // Tạo hình ống quần: ép nhẹ mặt trong ống quần hướng về trục giữa để 2 ống quần LUÔN tách bạch rõ nét!
+    // Tạo hình ống quần: ép nhẹ mặt trong ống quần hướng về trục giữa + ly đứng & nếp rủ tự nhiên ở đầu gối/cổ chân!
     const makeLegShape = (side) => (t, a) => {
       const cosA = Math.cos(a);
-      // Mặt trong của ống chân (hướng về x = 0): side = +1 thì mặt trong ở cosA < 0; side = -1 thì mặt trong ở cosA > 0
       const towardCenter = side > 0 ? Math.max(0, -cosA) : Math.max(0, cosA);
       const legCenterX = Math.abs(legSides[1].curve.getPoint(t).x);
       const curR = pantsLegR(t);
       const maxInner = Math.max(body.legR(t) + 0.008, legCenterX - 0.008);
       const innerClamp = curR > maxInner ? -((curR - maxInner) / Math.max(curR, 1e-4)) * Math.pow(towardCenter, 1.35) * smoothstep(0.05, 0.24, t) : 0;
-      const frontCrease = wide ? 0.03 * gauss(angleDiff(a, Math.PI / 2), 0.2) * smoothstep(0, 0.25, t) : 0;
-      return innerClamp + frontCrease;
+      const frontCrease = wide ? 0.032 * gauss(angleDiff(a, Math.PI / 2), 0.19) * smoothstep(0, 0.25, t) : 0.012 * gauss(angleDiff(a, Math.PI / 2), 0.24) * smoothstep(0.1, 0.35, t);
+      // Nếp gấp vải nhẹ sau khoeo gối & gần gấu quần
+      const kneeFold = 0.014 * Math.exp(-Math.pow((t - 0.52) / 0.075, 2)) * Math.sin(t * 58 + a * 2) * smoothstep(0.1, 0.7, Math.max(0, -Math.sin(a)));
+      const hemDrape = 0.01 * smoothstep(0.76, 1.0, t) * Math.sin(a * 4 + t * 18);
+      return innerClamp + frontCrease + kneeFold + hemDrape;
     };
     // Hai ly xếp mỗi bên phía trước, từ cạp tỏa xuống và mờ dần trên đùi.
     const pleat = (y, phi) => {
@@ -925,7 +1525,7 @@ function buildFigure(params, mats) {
       const fade = smoothstep(Y.crotch - 0.02, topY - 0.03, y);
       let v = 0;
       for (const c of [0.42, 0.62]) v += gauss(angleDiff(phi, Math.PI / 2 - c), 0.06) + gauss(angleDiff(phi, Math.PI / 2 + c), 0.06);
-      return 0.0035 * v * fade;
+      return 0.0038 * v * fade;
     };
     const tHem = tAtY(legSides[1].curve, hemY), tTop = tAtY(legSides[1].curve, crotchY + 0.004 * H);
     // Bao của hai ống quần, kéo dài thẳng lên trên đáy quần: phần thân quần chuyển mượt từ mông xuống hai ống.
@@ -945,20 +1545,62 @@ function buildFigure(params, mats) {
     pantsUpperR = (y, phi) => (y > topY || y < seatBottom ? 0 : pantsTab(y, phi));
     const seatYs = [seatBottom - 0.003, ...range(seatBottom, topY, 80)];
     cloth(ringsToGeometry(polarRings(seatYs, (y, phi) => (y < seatBottom ? 0.001 : pantsUpperR(y, phi)), zc, wide ? 160 : 96)), mats.pants, GAP.bottom);
-    cloth(polarRoll(topY - 0.004, pantsUpperR, zc, 0.0065, 96), mats.pants, GAP.bottom);
-    // Nút cạp quần trước cho dáng quần rõ nét hơn
-    if (wide) {
-      const btnGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.003, 16);
-      btnGeo.rotateX(Math.PI / 2);
-      const wbY = topY - 0.014;
-      const btn = add(btnGeo, mats.metal);
-      btn.position.set(0, wbY, zc(wbY) + pantsUpperR(wbY, Math.PI / 2) + 0.003);
+    // Đai cạp quần nổi khối (waistband ~3.4 cm) + viền may trên dưới
+    const wbBottom = topY - 0.034;
+    cloth(ringsToGeometry(polarRings(range(wbBottom, topY, 6), (y, phi) => pantsUpperR(y, phi) + 0.0022, zc, 96)), mats.pants, GAP.bottom + 0.0015);
+    cloth(polarRoll(topY - 0.003, (y, phi) => pantsUpperR(y, phi) + 0.002, zc, 0.0042, 96), mats.pants, GAP.bottom + 0.0015);
+    cloth(polarRoll(wbBottom, (y, phi) => pantsUpperR(y, phi) + 0.0022, zc, 0.0018, 96), mats.pants, GAP.bottom + 0.0015);
+
+    // 5 đỉa quần (belt loops) ôm dọc quanh cạp quần
+    const loopPhis = [frontPhi - 0.46, frontPhi + 0.46, 0.08, Math.PI - 0.08, -Math.PI / 2];
+    for (const lp of loopPhis) {
+      const lPts = range(wbBottom - 0.002, topY + 0.001, 5).map((y) => {
+        const rr = pantsUpperR(Math.min(y, topY - 1e-4), lp) + 0.0046;
+        return new V3(rr * Math.cos(lp), y, zc(y) + rr * Math.sin(lp));
+      });
+      cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lPts), 8, 0.0032, 6, false), mats.pants, GAP.bottom + 0.0025);
     }
+
+    // Nút cạp quần kim loại + đường moi quần hình chữ J (fly placket)
+    const btnGeo = new THREE.CylinderGeometry(0.0066, 0.0066, 0.0032, 16);
+    btnGeo.rotateX(Math.PI / 2);
+    const wbMidY = topY - 0.017;
+    const btn = add(btnGeo, mats.metal);
+    btn.position.set(0, wbMidY, zc(wbMidY) + pantsUpperR(wbMidY, frontPhi) + 0.0055);
+    const flyBot = Math.max(crotchY + 0.025, wbBottom - 0.13);
+    const flyPts = range(0, 1, 14).map((u) => {
+      const y = lerp(wbBottom, flyBot, u);
+      const phi = frontPhi - 0.11 * (1 - Math.pow(Math.max(0, (u - 0.72) / 0.28), 1.6));
+      const rr = pantsUpperR(y, phi) + 0.0028;
+      return new V3(rr * Math.cos(phi), y, zc(y) + rr * Math.sin(phi));
+    });
+    cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(flyPts), 16, 0.0018, 6, false), mats.pants, GAP.bottom + 0.002);
+
+    // Miệng túi quần trước cong hai bên hông & đường viền túi sau tinh tế
+    for (const side of [-1, 1]) {
+      const fPocketPts = range(0, 1, 12).map((u) => {
+        const phi = frontPhi + side * lerp(0.54, 1.32, u);
+        const y = lerp(wbBottom - 0.004, wbBottom - 0.095, Math.pow(u, 0.85));
+        const rr = pantsUpperR(y, phi) + 0.0026;
+        return new V3(rr * Math.cos(phi), y, zc(y) + rr * Math.sin(phi));
+      });
+      cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fPocketPts), 14, 0.002, 6, false), mats.pants, GAP.bottom + 0.002);
+
+      // Viền túi sau (welt / patch pocket)
+      const bpY = lerp(hipY, wbBottom, 0.56);
+      const bPocketPts = range(0, 1, 10).map((u) => {
+        const phi = -Math.PI / 2 + side * lerp(0.18, 0.74, u);
+        const rr = pantsUpperR(bpY, phi) + 0.0028;
+        return new V3(rr * Math.cos(phi), bpY, zc(bpY) + rr * Math.sin(phi));
+      });
+      cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bPocketPts), 12, 0.0022, 6, false), mats.pants, GAP.bottom + 0.002);
+    }
+
     // Hai ống quần độc lập bắt đầu ngay dưới đáy quần, tách rõ khe giữa 2 chân
     for (const { side, curve } of legSides) {
       const legShape = makeLegShape(side);
-      cloth(ringsToGeometry(tubeRings(curve, pantsLegR, { t0: tTop, t1: tHem, steps: 56, radial: wide ? 48 : 30, shape: legShape })), mats.pants, GAP.bottom);
-      cloth(ringRoll(tubeRings(curve, (t) => pantsLegR(t) - 0.001, { t0: tHem, t1: tHem, steps: 1, radial: 48, shape: legShape })[0], 0.0045), mats.pants, GAP.bottom);
+      cloth(ringsToGeometry(tubeRings(curve, pantsLegR, { t0: tTop, t1: tHem, steps: 64, radial: wide ? 48 : 34, shape: legShape })), mats.pants, GAP.bottom);
+      cloth(ringRoll(tubeRings(curve, (t) => pantsLegR(t) - 0.0005, { t0: tHem, t1: tHem, steps: 1, radial: 48, shape: legShape })[0], 0.0048), mats.pants, GAP.bottom);
     }
     bottomTopY = topY;
   } else if (bottom === "skirt") {
@@ -967,26 +1609,31 @@ function buildFigure(params, mats) {
     const silk = isBottomProduct && style === "skirt";
     const topY = waistY + (silk ? 0.01 : 0.005);
     const hemY = silk && Number(g.length) > 0 ? clamp(topY - Number(g.length) / 100, 0.07 * H, Yf(L.knee - 0.02)) : Yf(L.knee - 0.02);
+    skirtHemY = hemY;
     const sk = silk ? ratio(g.hip, body.hipC * 100, 1, 1.3, 1.04) : 1, wk = silk ? ratio(g.waist, body.waistC * 100, 1, 1.25, 1.02) : 1;
     const circSk = monotone([hipY, waistY], [body.hipC * sk, body.waistC * wk]);
     const upper = (y, phi) => Math.max(torsoR(y, phi) + 0.006, silk ? clothR(circSk(Math.min(y, waistY)), phi, 0.74) : 0);
-    const flare = silk ? 0.36 : 0.2;
+    const flare = silk ? 0.36 : 0.22;
     const skirtRaw = (y, phi) => {
       if (y > topY || y < hemY) return 0;
       const inner = Math.max(torsoR(y, phi), legHullR(bodyLegS, y, phi, zc(y)));
       const u = y >= hipY ? 0 : (hipY - y) / (hipY - hemY);
       const base = y >= hipY ? upper(y, phi) : upper(hipY, phi) * (1 + flare * Math.pow(u, 1.15));
-      // Nếp rủ: sóng dọc, sâu dần về phía gấu. Lụa: nếp to, mềm và thưa hơn.
+      // Nếp rủ đa tần sâu tự nhiên về phía gấu
       const fold = silk
-        ? (0.001 + 0.017 * Math.pow(u, 1.3)) * (0.6 * Math.sin(6 * phi + 0.5) + 0.4 * Math.sin(11 * phi + 2.1 + y * 4))
-        : (0.0015 + 0.011 * Math.pow(u, 1.2)) * (0.65 * Math.sin(9 * phi + 0.5) + 0.35 * Math.sin(14 * phi + 2.1 + y * 5));
+        ? (0.0014 + 0.021 * Math.pow(u, 1.25)) * (0.58 * Math.sin(6 * phi + 0.5) + 0.42 * Math.sin(11 * phi + 2.1 + y * 4))
+        : (0.0018 + 0.014 * Math.pow(u, 1.18)) * (0.62 * Math.sin(9 * phi + 0.5) + 0.38 * Math.sin(15 * phi + 2.1 + y * 5));
       return Math.max(base + fold, inner + 0.008);
     };
-    const skirtTab = tabulate(skirtRaw, hemY, topY, silk ? 140 : 80, 192);
+    const skirtTab = tabulate(skirtRaw, hemY, topY, silk ? 140 : 88, 192);
     skirtR = (y, phi) => (y > topY || y < hemY ? 0 : skirtTab(y, phi));
-    cloth(ringsToGeometry(polarRings(range(hemY, topY, silk ? 120 : 80), skirtR, zc, 128)), mats.skirt, GAP.bottom);
-    cloth(polarRoll(hemY + 1e-5, skirtR, zc, 0.005), mats.skirt, GAP.bottom);
-    cloth(polarRoll(topY - 0.004, skirtR, zc, 0.005, 96), mats.skirt, GAP.bottom);
+    cloth(ringsToGeometry(polarRings(range(hemY, topY, silk ? 124 : 84), skirtR, zc, 136)), mats.skirt, GAP.bottom);
+    cloth(polarRoll(hemY + 1e-5, skirtR, zc, 0.0046), mats.skirt, GAP.bottom);
+    // Đai cạp váy sắc nét
+    const skWbBot = topY - 0.028;
+    cloth(ringsToGeometry(polarRings(range(skWbBot, topY, 5), (y, phi) => skirtR(y, phi) + 0.002, zc, 96)), mats.skirt, GAP.bottom + 0.0015);
+    cloth(polarRoll(topY - 0.003, (y, phi) => skirtR(y, phi) + 0.002, zc, 0.004, 96), mats.skirt, GAP.bottom + 0.0015);
+    cloth(polarRoll(skWbBot, (y, phi) => skirtR(y, phi) + 0.002, zc, 0.0016, 96), mats.skirt, GAP.bottom + 0.0015);
     bottomTopY = topY;
   }
   const bottomR = (y, phi) => Math.max(pantsUpperR(y, phi), legHullR(pantsLegS, y, phi, zc(y)), skirtR(y, phi));
@@ -1002,8 +1649,8 @@ function buildFigure(params, mats) {
 
   // --- Áo: co giãn từng vùng theo bảng size (vai, ngực, eo, mông, dài) ---
   const isTopProduct = !isBottomProduct;
-  const sC = isTopProduct ? ratio(g.chest, body.chestC * 100, 1, 1.45, 1.08) : 1.08;
-  const sW = isTopProduct ? ratio(g.waist, body.waistC * 100, 1, 1.5, 1.1) : 1.1;
+  const sC = isTopProduct ? ratio(g.chest, body.chestC * 100, 1, 1.36, 1.08) : 1.08;
+  const sW = isTopProduct ? ratio(g.waist, body.waistC * 100, 1, 1.38, 1.1) : 1.1;
   // Đầm chữ A: "Rộng hông" lớn là độ xòe của tà – ở ngang hông chỉ nới vừa phải, phần dư dồn xuống gấu.
   const sHraw = isTopProduct ? ratio(g.hip, body.hipC * 100, 1, 1.6, 1.08) : 1.08;
   const sH = isDress ? Math.min(sHraw, 1.1) : Math.min(sHraw, 1.45);
@@ -1016,8 +1663,9 @@ function buildFigure(params, mats) {
   // Đầm sát nách: cổ thuyền hơi khoét thấp hơn cổ áo.
   const shirtTop = Yf(L.torsoTop - (isDress ? 0.012 : 0.005));
   const lengthM = isTopProduct && Number(g.length) > 0 ? Number(g.length) / 100 : trapY - Yf(L.highHip - 0.02);
-  // Áo: gấu nằm giữa eo và dưới đáy chậu; đầm: gấu dài qua gối, tối đa tới bắp chân dưới.
-  const shirtHem = isDress ? clamp(trapY - lengthM, 0.1 * H, Y.knee - 0.04) : clamp(trapY - lengthM, Yf(L.crotch - 0.11), Yf(L.waist - 0.03));
+  // Áo: gấu nằm giữa eo và dưới đáy chậu (áo khoác hoặc áo thun dáng ngắn / mini có thể lên sát eo); đầm: gấu dài qua gối.
+  const maxTopHem = (topStyle === "jacket" || topStyle === "tee") ? Yf(L.waist + 0.015) : Yf(L.waist - 0.03);
+  const shirtHem = isDress ? clamp(trapY - lengthM, 0.1 * H, Y.knee - 0.04) : clamp(trapY - lengthM, Yf(L.crotch - 0.11), maxTopHem);
   const legsInside = (y, phi) => legHullR(bodyLegS, y, phi, zc(y));
   const shirtOwn = (y, phi) => {
     if (y > shirtTop || y < shirtHem) return 0;
@@ -1033,10 +1681,10 @@ function buildFigure(params, mats) {
       own = own * (1 + dressFlare * Math.pow(u, 1.1)) + fold + Math.min(0.004, slack * 0.15) * smoothstep(bustY, hipY, y) * Math.sin(7 * phi + y * 9);
       return Math.max(own, legsInside(y, phi) + 0.01);
     }
-    // Độ rủ: phần vải dư (áo rộng hơn người) tạo nếp dọc từ dưới ngực xuống gấu và loe nhẹ ở gấu.
-    const drape = smoothstep(bustY, shirtHem, y);
-    const fold = (Math.min(0.0045, slack * 0.2) + 0.0008) * drape * (0.6 * Math.sin(7 * phi + y * 9) + 0.4 * Math.sin(12 * phi + 1.3 - y * 6));
-    const flare = Math.min(slack, 0.02) * 0.35 * smoothstep(shirtHem + 0.07, shirtHem, y);
+    // Độ rủ tự nhiên: vải dư tạo nếp rủ mềm theo trọng lực + nếp nhẹ dưới ngực & hai bên eo
+    const drape = smoothstep(bustY + 0.02, shirtHem, y);
+    const fold = (Math.min(0.0058, slack * 0.24) + 0.0014) * drape * (0.58 * Math.sin(7 * phi + y * 9.5) + 0.42 * Math.sin(12 * phi + 1.3 - y * 6.5));
+    const flare = Math.min(slack, 0.022) * 0.35 * smoothstep(shirtHem + 0.07, shirtHem, y);
     return own + fold + flare;
   };
   // Vải áo không ôm vào khe/lõm của lớp bên trong: lấy bao "căng ngang" theo góc (gần với bao lồi) và rủ thẳng xuống.
@@ -1053,19 +1701,45 @@ function buildFigure(params, mats) {
   const smoothNy = isDress ? 170 : 110, cellY = (shirtTop - shirtHem) / smoothNy;
   const smoothTab = tabulateSmooth((y, phi) => Math.max(ownTab(y, phi), underTab(y, phi) + 0.008), shirtHem, shirtTop, smoothNy, 128, Math.max(1, Math.round(0.013 / cellY)), 1);
   const shirtR = (y, phi) => (y > shirtTop || y < shirtHem ? 0 : Math.max(smoothTab(y, phi), underTab(y, phi) + 0.004));
-  cloth(ringsToGeometry(polarRings(range(shirtHem, shirtTop, isDress ? 150 : 90), shirtR, zc, 128)), mats.top, GAP.top);
+  cloth(ringsToGeometry(polarRings(range(shirtHem, shirtTop, isDress ? 150 : 96), shirtR, zc, 136)), mats.top, GAP.top);
   cloth(polarRoll(shirtHem + 1e-5, shirtR, zc, 0.0045), mats.top, GAP.top);
-  if (topStyle !== "shirt" && topStyle !== "polo") cloth(polarRoll(shirtTop - 1e-5, shirtR, zc, 0.004, 96), mats.top, GAP.top);
+  if (topStyle !== "shirt" && topStyle !== "polo" && topStyle !== "jacket") {
+    // Cổ áo thun / đầm bo gân dẹt cao ~1.6cm ôm tự nhiên quanh chân cổ + đường viền chỉ nổi tinh tế
+    const ribBot = shirtTop - 0.015;
+    const ribTop = shirtTop + (isDress ? 0.002 : 0.006);
+    const ribRings = range(0, 1, 5).map((v) => {
+      const y = lerp(ribBot, ribTop, v);
+      const rOff = 0.0024 * Math.sin(v * Math.PI) + 0.0014;
+      const z0 = zc(y);
+      return Array.from({ length: 96 }, (_, j) => {
+        const phi = (j / 96) * TAU;
+        const baseR = y <= shirtTop ? shirtR(y, phi) : Math.max(torsoR(y, phi, true) + 0.006, shirtR(shirtTop - 1e-4, phi) * lerp(1, 0.94, (y - shirtTop) / 0.008));
+        const rr = Math.max(baseR + rOff, 1e-3);
+        return new V3(rr * Math.cos(phi), y, z0 + rr * Math.sin(phi));
+      });
+    });
+    cloth(ringsToGeometry(ribRings, true), mats.top, GAP.top + 0.001);
+    cloth(polarRoll(ribBot, (y, phi) => shirtR(y, phi) + 0.0018, zc, 0.0015, 96), mats.top, GAP.top + 0.001);
+  }
+  // Cập nhật tọa độ mép gấu cho shader đường chỉ may viền gấu đôi (topstitching)
+  if (mats.top?.userData?.sf) { mats.top.userData.sf.sfHemY.value = shirtHem; mats.top.userData.sf.sfTopY.value = shirtTop; }
+  if (mats.pants?.userData?.sf) { mats.pants.userData.sf.sfHemY.value = pantsHemY; mats.pants.userData.sf.sfTopY.value = bottomTopY; }
+  if (mats.skirt?.userData?.sf) { mats.skirt.userData.sf.sfHemY.value = skirtHemY; mats.skirt.userData.sf.sfTopY.value = bottomTopY; }
 
-  // Hiệu ứng vải: sọc ngang cho polo; khoét nách cho đầm sát nách; Fit Heatmap trên đúng phần sản phẩm.
+  // Hiệu ứng vải: sọc ngang cho polo; khoét nách cho đầm sát nách; Fit Heatmap & nếp căng trên đúng phần sản phẩm.
   const hm = params.heatmap || {};
   const heatActive = !!hm.enabled;
   const applyHeatUniforms = (mat, on) => {
     const sf = mat?.userData?.sf;
     if (!sf) return;
     sf.sfHeat.value = on ? 1 : 0;
-    if (!on) return;
     sf.sfHeatY.value.set(Y.hip, Y.waist, Y.bust, Y.shoulder);
+    sf.sfTight.value.set(
+      hm.chest === 4 ? 1 : hm.chest === 2 ? 0.35 : 0,
+      hm.waist === 4 ? 1 : hm.waist === 2 ? 0.35 : 0,
+      hm.hip === 4 ? 1 : hm.hip === 2 ? 0.35 : 0
+    );
+    if (!on) return;
     sf.sfHeatC0.value.setHex(heatColorOf(hm.thigh));
     sf.sfHeatC1.value.setHex(heatColorOf(hm.hip));
     sf.sfHeatC2.value.setHex(heatColorOf(hm.waist));
@@ -1084,7 +1758,7 @@ function buildFigure(params, mats) {
 
   const fx = mats.top.userData.sf;
   if (fx) {
-    fx.sfStripe.value = !heatActive && !params.frontImageActive && topStyle === "polo" ? 1 : 0;
+    fx.sfStripe.value = !heatActive && !params.frontImageActive && !!params.striped ? 1 : 0;
     fx.sfCut.value = isDress ? 1 : 0;
     fx.sfFrontOn.value = !heatActive && !isBottomProduct && params.frontImageActive ? 1 : 0;
     fx.sfFrontBox.value.set(Math.max(body.chestA * 1.18, 0.19), shirtHem, Math.min(shirtTop, Y.shoulder + 0.01), 0);
@@ -1096,8 +1770,7 @@ function buildFigure(params, mats) {
     }
   }
 
-  // --- Cổ áo: cổ đức (sơ mi) hoặc cổ bẻ (polo) = chân cổ đứng ôm cổ + lá cổ lật xuống phủ lên vai áo ---
-  const frontPhi = Math.PI / 2;
+  // --- Cổ áo & chi tiết may đo: sơ mi (cổ đức + nẹp + túi ngực + đường cầu vai sau), polo (cổ bẻ + nẹp), áo khoác (cổ đứng + áo lót trong + khóa kéo + túi xéo + bo gấu) ---
   const extras = [];   // nẹp, cúc… đặt sau khi vải đã được đẩy ra khỏi da
   if (topStyle === "shirt" || topStyle === "polo") {
     const polo = topStyle === "polo";
@@ -1125,13 +1798,74 @@ function buildFigure(params, mats) {
     cloth(openRoll(fallRings[0], 0.0028), collarMat, GAP.top + 0.005);
     // Nẹp áo phía trước: sơ mi chạy suốt thân, polo chỉ ở phần cổ.
     const placketBottom = polo ? Math.max(shirtTop - 0.13, shirtHem + 0.05) : shirtHem + 0.004;
-    const halfW = 0.013 / Math.max(shirtR(lerp(placketBottom, shirtTop, 0.5), frontPhi), 0.08);
-    const placketRings = range(placketBottom, shirtTop - 0.002, 40).map((y) => arcRing(frontPhi - halfW, frontPhi + halfW, 6, (phi) => [y, shirtR(y, phi) + 0.0025], zc));
-    cloth(ringsToGeometry(placketRings, false), mats.top, GAP.top + 0.0025);
+    const halfW = 0.014 / Math.max(shirtR(lerp(placketBottom, shirtTop, 0.5), frontPhi), 0.08);
+    const placketRings = range(placketBottom, shirtTop - 0.002, 40).map((y) => arcRing(frontPhi - halfW, frontPhi + halfW, 6, (phi) => [y, shirtR(y, phi) + 0.0028], zc));
+    cloth(ringsToGeometry(placketRings, false), mats.top, GAP.top + 0.0028);
+    // Túi ngực trái may nổi + đường cầu vai sau cho áo sơ mi
+    if (!polo) {
+      const pkTop = Y.bust + 0.032, pkBot = Y.bust - 0.052;
+      const pkPhi0 = frontPhi - 0.52, pkPhi1 = frontPhi - 0.17;
+      if (pkBot > shirtHem + 0.04) {
+        const pkRings = range(pkBot, pkTop, 10).map((y) => arcRing(pkPhi0, pkPhi1, 8, (phi) => [y, shirtR(y, phi) + 0.003], zc));
+        cloth(ringsToGeometry(pkRings, false), mats.top, GAP.top + 0.003);
+        cloth(openRoll(pkRings[pkRings.length - 1], 0.0018), mats.top, GAP.top + 0.0035);
+      }
+      // Đường cầu vai ngang lưng (back yoke seam)
+      const yokeY = Y.armpit + 0.018;
+      const yokePts = range(0, 1, 20).map((u) => {
+        const phi = lerp(-Math.PI + 0.38, -0.38, u);
+        const rr = shirtR(yokeY, phi) + 0.0022;
+        return new V3(rr * Math.cos(phi), yokeY, zc(yokeY) + rr * Math.sin(phi));
+      });
+      cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(yokePts), 22, 0.0016, 6, false), mats.top, GAP.top + 0.002);
+    }
     const buttonYs = [];
     if (polo) buttonYs.push(shirtTop - 0.035, shirtTop - 0.085);
     else for (let y = shirtTop - 0.03; y > shirtHem + 0.025; y -= 0.075) buttonYs.push(y);
     extras.push({ kind: "buttons", ys: buttonYs, R: shirtR });
+  } else if (topStyle === "jacket") {
+    // Áo khoác kéo khóa: cổ đứng gọn, áo thun lót trắng lộ nhẹ ở khe cổ, khóa kéo kim loại, túi xéo hai bên & bo gấu dày
+    const collarMat = mats.collar || mats.top;
+    const yBase = shirtTop - 0.006, standH = 0.038, yTop = yBase + standH;
+    const rStand = (phi) => torsoR(yBase, phi, true) + 0.013;
+    const standRings = range(0, 1, 8).map((v) => arcRing(frontPhi + 0.12, frontPhi + TAU - 0.12, 72, (phi) => [lerp(yBase, yTop, v), rStand(phi) * (1 - 0.03 * v)], zc));
+    cloth(ringsToGeometry(standRings, false), collarMat, GAP.top + 0.004);
+    cloth(openRoll(standRings[standRings.length - 1], 0.0034), collarMat, GAP.top + 0.005);
+    // Lớp áo thun lót bên trong lộ nhẹ ở cổ áo khoác cho cảm giác phối lớp chân thực
+    const innerRings = range(0, 1, 5).map((v) => arcRing(frontPhi - 0.55, frontPhi + 0.55, 18, (phi) => {
+      const y = lerp(yBase - 0.015, yBase + 0.012, v);
+      return [y, torsoR(y, phi, true) + 0.0065];
+    }, zc));
+    cloth(ringsToGeometry(innerRings, false), mats.innerTee, GAP.bottom + 0.002);
+    // Bo gấu áo khoác dày (ribbed hem band ~4.2cm)
+    const hemBandTop = Math.min(shirtHem + 0.042, shirtTop - 0.1);
+    cloth(ringsToGeometry(polarRings(range(shirtHem, hemBandTop, 6), (y, phi) => shirtR(y, phi) + 0.0026, zc, 96)), collarMat, GAP.top + 0.002);
+    cloth(polarRoll(hemBandTop, (y, phi) => shirtR(y, phi) + 0.0026, zc, 0.0018, 96), collarMat, GAP.top + 0.002);
+    // Đường khóa kéo kim loại chạy từ cổ xuống gấu áo + nẹp khóa 2 bên
+    const zipPts = range(shirtHem + 0.008, yTop - 0.006, 38).map((y) => {
+      const r = y <= shirtTop ? shirtR(y, frontPhi) + 0.004 : rStand(frontPhi) + 0.002;
+      return new V3(0, y, zc(y) + r);
+    });
+    cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zipPts), 42, 0.0038, 8, false), mats.metal, GAP.top + 0.0045);
+    // Tay cầm khóa kéo kim loại gần cổ áo
+    const pullGeo = new THREE.BoxGeometry(0.0085, 0.023, 0.0045);
+    const pullY = shirtTop - 0.022;
+    const pull = add(pullGeo, mats.metal);
+    pull.position.set(0, pullY, zc(pullY) + shirtR(pullY, frontPhi) + 0.01);
+    // Hai túi xéo hai bên hông áo khoác (welt pockets)
+    const jPkBot = Math.max(shirtHem + 0.055, Y.waist - 0.04);
+    const jPkTop = Math.min(jPkBot + 0.115, Y.bust - 0.03);
+    if (jPkTop > jPkBot + 0.03) {
+      for (const side of [-1, 1]) {
+        const weltPts = range(0, 1, 10).map((u) => {
+          const y = lerp(jPkBot, jPkTop, u);
+          const phi = frontPhi + side * lerp(0.72, 0.42, u);
+          const rr = shirtR(y, phi) + 0.0042;
+          return new V3(rr * Math.cos(phi), y, zc(y) + rr * Math.sin(phi));
+        });
+        cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(weltPts), 14, 0.0038, 8, false), collarMat, GAP.top + 0.0035);
+      }
+    }
   }
 
   const outerTab = tabulate((y, phi) => Math.max(innerOfTop(y, phi), shirtR(y, phi)), Y.knee, Y.torsoTop + 0.02, 140, 128);
@@ -1145,11 +1879,16 @@ function buildFigure(params, mats) {
   const bagSpan = (bagW / 2 + 0.03) / Math.max(bagR, 0.05);
 
   // --- Tay: góc dang (A-pose) tự nới ra đến khi không chạm thân/áo/váy/túi ---
-  const sleeveLong = isTopProduct && (topStyle === "shirt" || g.sleeve === "long");
-  const sSl = isTopProduct ? (sleeveLong ? clamp(sC * 1.02, 1.1, 1.35) : clamp(sC * 1.12, 1.18, 1.5)) : 1.2;
-  // Độ dài tay theo bảng size (tính từ đầu vai): tay dài luôn chạm cổ tay; tay ngắn trên khuỷu.
   const sleeveFrac = Number(g.armLength) > 0 ? Number(g.armLength) / 100 / body.armLenM : null;
-  const sleeveEnd = isDress ? 0 : sleeveLong ? clamp(sleeveFrac || 0.97, 0.95, 1) : clamp(sleeveFrac || 0.3, 0.22, 0.5);
+  // Tự động nhận diện áo tay dài kể cả với áo thun / polo nếu số đo dài tay >= 72% tay thật (vd. Áo Thun Mini tay dài)
+  const sleeveLong = isTopProduct && (topStyle === "shirt" || topStyle === "jacket" || g.sleeve === "long" || (sleeveFrac !== null && sleeveFrac >= 0.72));
+  const sSl = isTopProduct ? (sleeveLong ? clamp(sC * 1.02, 1.1, 1.32) : clamp(sC * 1.1, 1.16, 1.42)) : 1.2;
+  // Độ dài tay theo bảng size (tính từ đầu vai): tay dài chạm cổ tay; tay ngắn trên khuỷu.
+  const sleeveEnd = isDress
+    ? (sleeveLong ? clamp(sleeveFrac || 0.94, 0.78, 1) : 0)
+    : sleeveLong
+      ? clamp(sleeveFrac || 0.96, 0.78, 1)
+      : clamp(sleeveFrac || 0.3, 0.22, 0.56);
   const sleeveR = (t) => {
     const ease = lerp(1.08, lerp(sSl, sleeveLong ? 1.22 : sSl, t), smoothstep(0, 0.14, t));
     let r = Math.max(body.armRad(t) * ease, body.armRad(t) + 0.007) + 0.004;
@@ -1193,17 +1932,38 @@ function buildFigure(params, mats) {
   const skin = new THREE.Mesh(skinGeometry, mats.skin);
   skin.castShadow = true; skin.receiveShadow = true; skin.userData.cached = true;
   group.add(skin);
-  addSculptedHair(body, group, mats.hair);
+  // Gắn chi tiết giải phẫu người thật: khuôn mặt & tai, tóc nhiều lớp, bàn tay 5 ngón, bàn chân 5 ngón
+  addRealisticFaceAndEars(body, cached.sdf, group, mats);
+  addRealisticHair(body, group, mats.hair);
+  addRealisticHands(body, arms, group, mats);
+  addRealisticFeet(body, group, mats);
 
+  // Nếp nhăn tự nhiên dọc ống tay áo (gấp nhẹ ở khuỷu tay & cổ tay) để tay áo trông như vải thật
+  const sleeveShape = (t, a) => {
+    const elbowCrease = sleeveLong ? 0.028 * Math.exp(-Math.pow((t - 0.52) / 0.08, 2)) * Math.sin(t * 62 + a * 2) : 0;
+    const cuffGather = sleeveLong ? 0.022 * Math.exp(-Math.pow((t - (sleeveEnd - 0.08)) / 0.055, 2)) * Math.sin(a * 5 + t * 24) : 0;
+    const softDrape = 0.012 * smoothstep(0.12, 0.35, t) * Math.sin(a * 3 + t * 14);
+    return elbowCrease + cuffGather + softDrape;
+  };
   if (sleeveEnd > 0) for (const arm of arms) {
-    cloth(ringsToGeometry(tubeRings(arm.curve, sleeveR, { t1: sleeveEnd, steps: sleeveLong ? 44 : 20, radial: 32, flat: 0.92, capStart: true })), mats.top, GAP.top);
-    // Viền tay: polo có bo tay dệt trơn cùng màu cổ; sơ mi có măng sét.
-    const cuffMat = topStyle === "polo" || topStyle === "shirt" ? mats.collar || mats.top : mats.top;
+    cloth(ringsToGeometry(tubeRings(arm.curve, sleeveR, { t1: sleeveEnd, steps: sleeveLong ? 48 : 22, radial: 34, flat: 0.92, capStart: true, shape: sleeveShape })), mats.top, GAP.top);
+    // Viền đường may vòng nách nhẹ (armhole seam)
+    const armholeRing = tubeRings(arm.curve, (t) => sleeveR(t) + 0.001, { t0: 0.06, t1: 0.06, steps: 1, radial: 28, flat: 0.92 })[0];
+    cloth(ringRoll(armholeRing, 0.0018), mats.top, GAP.top + 0.001);
+    // Viền tay: polo & jacket có bo tay; sơ mi có măng sét + khuy cổ tay.
+    const cuffMat = topStyle === "polo" || topStyle === "shirt" || topStyle === "jacket" ? mats.collar || mats.top : mats.top;
     if (topStyle === "polo" || sleeveLong) {
-      const w = sleeveLong ? 0.06 : 0.035;
-      cloth(ringsToGeometry(tubeRings(arm.curve, (t) => sleeveR(t) + 0.0015, { t0: sleeveEnd - w, t1: sleeveEnd, steps: 6, radial: 32, flat: 0.92 })), cuffMat, GAP.top + 0.0015);
+      const w = sleeveLong ? 0.068 : 0.036;
+      cloth(ringsToGeometry(tubeRings(arm.curve, (t) => sleeveR(t) + 0.0018, { t0: sleeveEnd - w, t1: sleeveEnd, steps: 6, radial: 34, flat: 0.92 })), cuffMat, GAP.top + 0.0018);
+      if (topStyle === "shirt" && sleeveLong) {
+        const cPt = arm.curve.getPoint(sleeveEnd - 0.032);
+        const cBtnGeo = new THREE.CylinderGeometry(0.0042, 0.0042, 0.0024, 12);
+        cBtnGeo.rotateZ(Math.PI / 2);
+        const cBtn = add(cBtnGeo, mats.button);
+        cBtn.position.set(cPt.x + arm.side * (sleeveR(sleeveEnd - 0.032) + 0.002), cPt.y, cPt.z - 0.006);
+      }
     }
-    cloth(ringRoll(tubeRings(arm.curve, (t) => sleeveR(t) - 0.001, { t0: sleeveEnd, t1: sleeveEnd, steps: 1, radial: 36, flat: 0.92 })[0], 0.004), cuffMat, GAP.top);
+    cloth(ringRoll(tubeRings(arm.curve, (t) => sleeveR(t) - 0.0008, { t0: sleeveEnd, t1: sleeveEnd, steps: 1, radial: 36, flat: 0.92 })[0], 0.0042), cuffMat, GAP.top);
   }
 
   if (params.bag) {
@@ -1266,33 +2026,34 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
   if (!renderer.getContext()) throw new Error("Không tạo được ngữ cảnh WebGL.");
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
-  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 
-  // Ánh sáng studio PBR mềm mịn (PMREM softbox + key/fill/rim dịu)
+  // Ánh sáng studio thời trang 3 điểm có độ tương phản sâu để nổi khối nếp vải, xương quai xanh và chi tiết tay chân
   const studioEnv = createStudioEnvironment(renderer);
   scene.environment = studioEnv.texture;
-  if ("environmentIntensity" in scene) scene.environmentIntensity = 0.55;
+  if ("environmentIntensity" in scene) scene.environmentIntensity = 0.42;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e2ec, 1.15));
-  const key = new THREE.DirectionalLight(0xfff7ee, 1.85);
-  key.position.set(1.2, 4.4, 2.9);
+  scene.add(new THREE.HemisphereLight(0xfffdf9, 0xd8d0ca, 0.72));
+  const key = new THREE.DirectionalLight(0xfff5ea, 2.15);
+  key.position.set(2.1, 3.9, 2.5);
   key.target.position.set(0, 0.85, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 1.8, bottom: -1.5, near: 0.5, far: 9 });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
-  key.shadow.radius = 5;
+  key.shadow.radius = 4;
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight(0xeae6ff, 0.85); fill.position.set(-2.6, 1.9, 1.8); scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xfff4f8, 0.95); rim.position.set(-0.5, 2.5, -3.1); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xe6e4f8, 0.56); fill.position.set(-2.7, 1.8, 1.6); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xfff6fa, 1.15); rim.position.set(-0.9, 2.6, -2.9); scene.add(rim);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.12 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.14 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
@@ -1303,9 +2064,10 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
   pedestal.position.y = -0.014;
   pedestal.receiveShadow = true;
   scene.add(pedestal);
+  const pedestalRingMat = new THREE.MeshStandardMaterial({ color: 0xddd6fa, roughness: 0.4 });
   const pedestalRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.365, 0.0035, 12, 72),
-    new THREE.MeshStandardMaterial({ color: 0xddd6fa, roughness: 0.4 })
+    pedestalRingMat
   );
   pedestalRing.rotation.x = Math.PI / 2;
   pedestalRing.position.y = 0.0;
@@ -1327,16 +2089,22 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
   scene.add(rig);
 
   const mats = {
-    skin: new THREE.MeshPhysicalMaterial({ color: 0xf0e1d4, roughness: 0.46, metalness: 0, sheen: 0.18, sheenRoughness: 0.65, sheenColor: new THREE.Color(0xfff5ec) }),
-    hair: new THREE.MeshStandardMaterial({ color: 0x524745, roughness: 0.6, metalness: 0.03 }),
-    top: patchClothMaterial(new THREE.MeshStandardMaterial({ color: 0x4f9662, roughness: 0.78, side: THREE.DoubleSide }), "top"),
-    collar: new THREE.MeshStandardMaterial({ color: 0x4f9662, roughness: 0.76, side: THREE.DoubleSide }),
-    button: new THREE.MeshStandardMaterial({ color: 0xf7f4ef, roughness: 0.32 }),
-    pants: patchClothMaterial(new THREE.MeshStandardMaterial({ color: 0x2b3431, roughness: 0.78, side: THREE.DoubleSide }), "pants"),
-    skirt: patchClothMaterial(new THREE.MeshPhysicalMaterial({ color: 0x8c5e64, roughness: 0.74, side: THREE.DoubleSide }), "skirt"),
+    skin: patchSkinMaterial(new THREE.MeshPhysicalMaterial({ color: 0xecd0bc, roughness: 0.48, metalness: 0, sheen: 0.24, sheenRoughness: 0.62, sheenColor: new THREE.Color(0xffd2ba), clearcoat: 0.04, clearcoatRoughness: 0.68 })),
+    hair: patchHairMaterial(new THREE.MeshPhysicalMaterial({ color: 0x2c221e, roughness: 0.46, metalness: 0.04, sheen: 0.55, sheenRoughness: 0.38, sheenColor: new THREE.Color(0x6e5648) })),
+    brow: new THREE.MeshStandardMaterial({ color: 0x352924, roughness: 0.78 }),
+    sclera: new THREE.MeshStandardMaterial({ color: 0xf7f5f2, roughness: 0.22 }),
+    iris: new THREE.MeshPhysicalMaterial({ color: 0x2b1d17, roughness: 0.14, clearcoat: 0.9, clearcoatRoughness: 0.1 }),
+    lip: new THREE.MeshPhysicalMaterial({ color: 0xd6968c, roughness: 0.44, sheen: 0.2, sheenColor: new THREE.Color(0xffc9be) }),
+    nail: new THREE.MeshPhysicalMaterial({ color: 0xf4dfd6, roughness: 0.24, clearcoat: 0.65, clearcoatRoughness: 0.22 }),
+    innerTee: new THREE.MeshStandardMaterial({ color: 0xf0eee8, roughness: 0.82, side: THREE.DoubleSide }),
+    top: patchClothMaterial(new THREE.MeshPhysicalMaterial({ color: 0x4f9662, roughness: 0.76, sheen: 0.26, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide }), "top"),
+    collar: new THREE.MeshPhysicalMaterial({ color: 0x4f9662, roughness: 0.75, sheen: 0.22, sheenRoughness: 0.7, side: THREE.DoubleSide }),
+    button: new THREE.MeshPhysicalMaterial({ color: 0xf7f4ef, roughness: 0.28, clearcoat: 0.35 }),
+    pants: patchClothMaterial(new THREE.MeshPhysicalMaterial({ color: 0x2b3431, roughness: 0.76, sheen: 0.18, sheenRoughness: 0.75, side: THREE.DoubleSide }), "pants"),
+    skirt: patchClothMaterial(new THREE.MeshPhysicalMaterial({ color: 0x8c5e64, roughness: 0.72, side: THREE.DoubleSide }), "skirt"),
     bag: new THREE.MeshStandardMaterial({ color: 0xc49a63, roughness: 0.45 }),
     strap: new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: 0.55 }),
-    metal: new THREE.MeshStandardMaterial({ color: 0xd9c38c, roughness: 0.28, metalness: 0.82 })
+    metal: new THREE.MeshStandardMaterial({ color: 0xd9c38c, roughness: 0.24, metalness: 0.86 })
   };
 
   let lastBuildMs = 0, figureH = 1.65, lastKey = "", params = null, frame = 0, dirty = false, disposed = false;
@@ -1357,14 +2125,55 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
     camera.lookAt(0, ty, 0);
   }
 
+  function tuneStudioClothColor(hex) {
+    const col = new THREE.Color(hex);
+    // Lưu ý: Three.js lưu col.r/g/b ở không gian LINEAR (xanh coban #1e3a7a có linear r=0.013, g=0.042, b=0.195 -> lum chỉ ~0.05!).
+    // Chỉ nâng nhẹ sàn đen cho màu ĐEN thuần không sắc độ (tránh làm xám bạc màu xanh coban, navy, đỏ đô, xanh rêu).
+    const lum = col.r * 0.299 + col.g * 0.587 + col.b * 0.114;
+    const maxCh = Math.max(col.r, col.g, col.b);
+    const minCh = Math.min(col.r, col.g, col.b);
+    const chroma = maxCh - minCh;
+    if (maxCh < 0.032 && chroma < 0.012) {
+      // Đen thuần: nâng nhẹ lên đen than để vẫn thấy rõ nếp gấp vải
+      col.setRGB(Math.max(col.r, 0.024), Math.max(col.g, 0.025), Math.max(col.b, 0.028));
+    } else if (maxCh < 0.16 && chroma >= 0.012) {
+      // Màu đậm có sắc độ (xanh coban, navy, đỏ rượu, rêu đậm): nhân tỉ lệ đều 3 kênh để giữ nguyên 100% độ rực màu
+      const boost = Math.min(1.35, 0.18 / Math.max(maxCh, 0.04));
+      col.multiplyScalar(boost);
+    } else if (lum > 0.88) {
+      col.multiplyScalar(0.88 / lum);
+    }
+    return { col, lum, maxCh };
+  }
+
   function rebuild() {
     for (const child of [...rig.children]) { rig.remove(child); child.traverse((o) => { if (!o.userData.cached) o.geometry?.dispose(); }); }
+    const isMale = params.gender === "male";
+    mats.lip.color.setHex(isMale ? 0xc79284 : 0xd9968c);
+    mats.skin.color.setHex(isMale ? 0xe5c3aa : 0xeed1bd);
     const colors = params.colors || {};
-    if (colors.top != null) mats.top.color.setHex(colors.top);
-    mats.collar.color.setHex(colors.collar ?? colors.top ?? 0x4f9662);
+    let topLum = 0.5;
+    if (colors.top != null) {
+      const tuned = tuneStudioClothColor(colors.top);
+      mats.top.color.copy(tuned.col);
+      topLum = tuned.lum;
+      // Pha màu ánh vải (sheenColor) theo đúng tông màu áo để không tạo lớp sương trắng/xám trên vải xanh đậm hay đỏ đô
+      mats.top.sheenColor.copy(tuned.col).lerp(new THREE.Color(0xffffff), 0.32);
+      mats.top.sheen = tuned.maxCh < 0.06 ? 0.28 : 0.18;
+    }
+    const collarTuned = tuneStudioClothColor(colors.collar ?? colors.top ?? 0x4f9662);
+    mats.collar.color.copy(collarTuned.col);
+    mats.collar.sheenColor.copy(collarTuned.col).lerp(new THREE.Color(0xffffff), 0.32);
     mats.button.color.setHex(colors.button ?? 0xf3efe8);
-    if (colors.pants != null) mats.pants.color.setHex(colors.pants);
-    if (colors.skirt != null) mats.skirt.color.setHex(colors.skirt);
+    // Khi áo màu tối (Đen/Navy/Coban đậm) và quần là quần phối mặc định, tự đổi quần phối sang tông xám đá sáng để tách rõ gấu áo
+    const isTopItem = params.garment?.kind !== "bottom";
+    const defaultPantsHex = colors.pants === 0x2b3431 && isTopItem && topLum < 0.16 ? 0xb5b2ab : colors.pants;
+    if (defaultPantsHex != null) {
+      const pTuned = tuneStudioClothColor(defaultPantsHex);
+      mats.pants.color.copy(pTuned.col);
+      mats.pants.sheenColor.copy(pTuned.col).lerp(new THREE.Color(0xffffff), 0.28);
+    }
+    if (colors.skirt != null) mats.skirt.color.copy(tuneStudioClothColor(colors.skirt).col);
     const silk = params.garment?.kind === "bottom" && params.garment?.style === "skirt";
     mats.skirt.roughness = silk ? 0.55 : 0.8;
     mats.skirt.sheen = silk ? 0.4 : 0;
@@ -1453,6 +2262,7 @@ export function createMannequinView(canvas, { onContextLost, onError } = {}) {
       BODY_CACHE.clear();
       Object.values(mats).forEach((m) => m.dispose());
       pedestalMat.dispose();
+      pedestalRingMat.dispose();
       studioEnv.dispose();
       if (frontTexture) frontTexture.dispose();
       blobTexture.dispose();

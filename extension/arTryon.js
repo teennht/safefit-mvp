@@ -217,9 +217,9 @@ export function processProductCutout(img, tolerance = 44) {
     ctx.putImageData(imgData, 0, 0);
   }
 
-  // Tìm khung bao sát trang phục & trích xuất màu chủ đạo
+  // Tìm khung bao sát trang phục, nhận diện ảnh có người mẫu, phân tích màu chủ đạo (gồm trắng/đen) & dáng trang phục
   let minX = w, minY = h, maxX = 0, maxY = 0;
-  let rSum = 0, gSum = 0, bSum = 0, count = 0;
+  let headRegionPx = 0, headSkinPx = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const p = (y * w + x) * 4;
@@ -228,18 +228,138 @@ export function processProductCutout(img, tolerance = 44) {
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
-        const luma = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
-        if (luma > 24 && luma < 245) {
-          rSum += d[p]; gSum += d[p + 1]; bSum += d[p + 2]; count++;
+        const r = d[p], g = d[p + 1], b = d[p + 2];
+        const cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b;
+        const cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
+        const isSkin = r > 75 && r > g && g > b * 0.72 && cb >= 77 && cb <= 128 && cr >= 133 && cr <= 176;
+        if (y >= h * 0.04 && y <= h * 0.26 && x >= w * 0.32 && x <= w * 0.68) {
+          headRegionPx++;
+          if (isSkin) headSkinPx++;
         }
       }
     }
   }
+  const hasModelPerson = headRegionPx > 60 && (headSkinPx / headRegionPx) > 0.18;
+
+  const bx0 = maxX > minX + 12 ? minX : 0;
+  const by0 = maxY > minY + 12 ? minY : 0;
+  const bw = Math.max(1, (maxX > minX + 12 ? maxX - minX + 1 : w));
+  const bh = Math.max(1, (maxY > minY + 12 ? maxY - minY + 1 : h));
+
+  // Gom cụm màu chủ đạo trong vùng thân trang phục (giữ được cả áo trắng & quần đen nhờ đã tách nền alpha)
+  const bins = new Map();
+  const sampleX0 = Math.floor(bx0 + bw * 0.22);
+  const sampleX1 = Math.ceil(bx0 + bw * 0.78);
+  const sampleY0 = Math.floor(by0 + bh * (hasModelPerson ? 0.28 : 0.2));
+  const sampleY1 = Math.ceil(by0 + bh * (hasModelPerson ? 0.7 : 0.78));
+  for (let y = sampleY0; y < Math.min(h, sampleY1); y++) {
+    for (let x = sampleX0; x < Math.min(w, sampleX1); x++) {
+      const p = (y * w + x) * 4;
+      if (d[p + 3] < 180) continue;
+      const r = d[p], g = d[p + 1], b = d[p + 2];
+      if (hasModelPerson) {
+        const cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b;
+        const cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
+        if (r > 75 && r > g && g > b * 0.72 && cb >= 77 && cb <= 128 && cr >= 133 && cr <= 176) continue;
+      }
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      let entry = bins.get(key);
+      if (!entry) { entry = { n: 0, r: 0, g: 0, b: 0 }; bins.set(key, entry); }
+      entry.n++; entry.r += r; entry.g += g; entry.b += b;
+    }
+  }
+  let bestBin = null;
+  for (const entry of bins.values()) {
+    if (!bestBin || entry.n > bestBin.n) bestBin = entry;
+  }
 
   let dominantHex = null;
-  if (count > 20) {
-    const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
-    dominantHex = `#${toHex(rSum / count)}${toHex(gSum / count)}${toHex(bSum / count)}`;
+  let colorName = null;
+  if (bestBin && bestBin.n > 15) {
+    const mr = Math.round(bestBin.r / bestBin.n);
+    const mg = Math.round(bestBin.g / bestBin.n);
+    const mb = Math.round(bestBin.b / bestBin.n);
+    const toHex = (v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0");
+    dominantHex = `#${toHex(mr)}${toHex(mg)}${toHex(mb)}`;
+    colorName = classifyColorName(mr, mg, mb);
+  }
+
+  // Phân tích tự động loại trang phục & độ dài tay áo từ hình dáng đã tách nền (cho ảnh sản phẩm trải phẳng)
+  let detectedCategory = null;
+  let detectedSleeve = null;
+  if (!hasModelPerson && bw >= 24 && bh >= 24) {
+    const isOpaque = (x, y) => {
+      const xi = Math.max(0, Math.min(w - 1, Math.round(x)));
+      const yi = Math.max(0, Math.min(h - 1, Math.round(y)));
+      return d[(yi * w + xi) * 4 + 3] > 110;
+    };
+    const rowWidthFrac = (yFrac) => {
+      const y = by0 + bh * yFrac;
+      let lx = bw, rx = 0;
+      for (let x = 0; x < bw; x++) {
+        if (isOpaque(bx0 + x, y)) {
+          if (x < lx) lx = x;
+          if (x > rx) rx = x;
+        }
+      }
+      return rx > lx ? (rx - lx) / bw : 0;
+    };
+    const regionOpacity = (x0f, x1f, y0f, y1f) => {
+      let tot = 0, hit = 0;
+      for (let y = by0 + Math.floor(bh * y0f); y < by0 + Math.ceil(bh * y1f); y += 2) {
+        for (let x = bx0 + Math.floor(bw * x0f); x < bx0 + Math.ceil(bw * x1f); x += 2) {
+          tot++;
+          if (isOpaque(x, y)) hit++;
+        }
+      }
+      return tot ? hit / tot : 0;
+    };
+
+    const ar = bh / bw;
+    const topW = (rowWidthFrac(0.16) + rowWidthFrac(0.24)) / 2;
+    const midW = (rowWidthFrac(0.45) + rowWidthFrac(0.55)) / 2;
+    const botW = (rowWidthFrac(0.8) + rowWidthFrac(0.88)) / 2;
+    const centerGap = regionOpacity(0.46, 0.54, 0.58, 0.92);
+    const leftLeg = regionOpacity(0.16, 0.42, 0.58, 0.92);
+    const rightLeg = regionOpacity(0.58, 0.84, 0.58, 0.92);
+
+    if (centerGap < 0.26 && leftLeg > 0.34 && rightLeg > 0.34 && ar > 0.85) {
+      detectedCategory = "pants";
+    } else if (ar >= 1.38 && centerGap > 0.55) {
+      detectedCategory = "dress";
+    } else if (botW > topW * 1.18 && topW < 0.72 && centerGap > 0.6 && ar >= 0.75) {
+      detectedCategory = "skirt";
+    } else {
+      // Là nhóm áo: kiểm tra độ dài tay áo ở 2 bên rìa ngoài (x < 20% và x > 80%)
+      let lowestSleeveY = 0;
+      for (let yf = 0.2; yf <= 0.96; yf += 0.04) {
+        const outerL = regionOpacity(0.02, 0.18, yf - 0.02, yf + 0.02);
+        const outerR = regionOpacity(0.82, 0.98, yf - 0.02, yf + 0.02);
+        if (outerL > 0.22 || outerR > 0.22) lowestSleeveY = yf;
+      }
+      detectedSleeve = lowestSleeveY >= 0.62 ? "long" : "short";
+
+      // Kiểm tra có nẹp cúc / khóa kéo dọc giữa thân hay không (phân biệt áo sơ mi/khoác với áo thun)
+      let seamDiff = 0, seamCnt = 0;
+      for (let y = by0 + Math.floor(bh * 0.22); y < by0 + Math.floor(bh * 0.8); y += 3) {
+        const cx = Math.round(bx0 + bw * 0.5);
+        const lx = Math.round(bx0 + bw * 0.38);
+        const rx = Math.round(bx0 + bw * 0.62);
+        const pc = (y * w + cx) * 4, pl = (y * w + lx) * 4, pr = (y * w + rx) * 4;
+        if (d[pc + 3] > 180 && d[pl + 3] > 180 && d[pr + 3] > 180) {
+          const lc = d[pc] * 0.299 + d[pc + 1] * 0.587 + d[pc + 2] * 0.114;
+          const ls = ((d[pl] + d[pr]) * 0.5) * 0.299 + ((d[pl + 1] + d[pr + 1]) * 0.5) * 0.587 + ((d[pl + 2] + d[pr + 2]) * 0.5) * 0.114;
+          seamDiff += Math.abs(lc - ls);
+          seamCnt++;
+        }
+      }
+      const avgSeam = seamCnt ? seamDiff / seamCnt : 0;
+      if (avgSeam > 18 && detectedSleeve === "long") {
+        detectedCategory = ar < 0.92 ? "jacket" : "shirt";
+      } else {
+        detectedCategory = "tee";
+      }
+    }
   }
 
   if (maxX > minX + 12 && maxY > minY + 12) {
@@ -252,10 +372,35 @@ export function processProductCutout(img, tolerance = 44) {
     trimmed.width = sw;
     trimmed.height = sh;
     trimmed.getContext("2d").drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
-    return { canvas: trimmed, dominantHex };
+    return { canvas: trimmed, dominantHex, colorName, hasModelPerson, detectedCategory, detectedSleeve };
   }
 
-  return { canvas: c, dominantHex };
+  return { canvas: c, dominantHex, colorName, hasModelPerson, detectedCategory, detectedSleeve };
+}
+
+export function classifyColorName(r, g, b) {
+  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  const d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (l >= 0.88 && s < 0.18) return "Trắng";
+  if (l <= 0.16) return "Đen";
+  if (s < 0.14) return l > 0.65 ? "Xám sáng" : l > 0.35 ? "Xám" : "Xám đậm";
+  let h = 0;
+  if (d > 0) {
+    if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+    else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+    else h = ((rn - gn) / d + 4) * 60;
+  }
+  if (h < 15 || h >= 342) return l < 0.42 ? "Đỏ đô" : l > 0.72 ? "Hồng phấn" : "Đỏ";
+  if (h < 38) return l > 0.72 ? "Kem / Be" : l < 0.38 ? "Nâu" : "Cam đất";
+  if (h < 62) return l > 0.72 ? "Vàng kem" : "Vàng";
+  if (h < 160) return l < 0.38 ? "Xanh rêu" : l > 0.72 ? "Xanh pastel" : "Xanh lá";
+  if (h < 205) return "Xanh ngọc";
+  if (h < 250) return l < 0.35 ? "Xanh navy" : l > 0.72 ? "Xanh dương nhạt" : "Xanh dương";
+  if (h < 295) return l > 0.72 ? "Tím pastel" : "Tím";
+  return l > 0.72 ? "Hồng pastel" : "Hồng";
 }
 
 export function extractDominantColor(src) {
@@ -328,6 +473,8 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
   let product = null;
   let rawGarmentImg = null;
   let cutoutCanvas = null;
+  let cutoutHasModel = false;
+  let cutoutDominantHex = null;
   let garmentImgUrl = "";
   let removeBg = true;
   let showSkeleton = false; // Mặc định ẩn khung xương để gương thử đồ sạch kiểu Anywear
@@ -336,6 +483,7 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
   let lastVideoTime = -1;
   let lastDetectTs = 0;
   let hasLivePose = false;
+  let lowerBodyVisible = false;
   let torsoYaw = 0;
   let frameCounter = 0;
   let ambientLight = 1.0;
@@ -400,12 +548,16 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
       garmentImgUrl = "";
       rawGarmentImg = null;
       cutoutCanvas = null;
+      cutoutHasModel = false;
+      cutoutDominantHex = null;
       return;
     }
     if (url === garmentImgUrl) return;
     garmentImgUrl = url;
     rawGarmentImg = null;
     cutoutCanvas = null;
+    cutoutHasModel = false;
+    cutoutDominantHex = null;
 
     const tryLoad = (useCors) => {
       const img = new Image();
@@ -416,14 +568,17 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
         try {
           const res = processProductCutout(img);
           cutoutCanvas = res.canvas;
+          cutoutHasModel = !!res.hasModelPerson;
+          cutoutDominantHex = res.dominantHex || null;
         } catch {
           cutoutCanvas = null;
+          cutoutHasModel = false;
         }
       };
       img.onerror = () => {
         if (url !== garmentImgUrl) return;
         if (useCors) tryLoad(false);
-        else { rawGarmentImg = null; cutoutCanvas = null; }
+        else { rawGarmentImg = null; cutoutCanvas = null; cutoutHasModel = false; }
       };
       img.src = url;
     };
@@ -667,6 +822,7 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
 
       // Khi ngồi gần webcam laptop (hông nằm dưới mép dưới khung hình), tự nội suy thân theo bề rộng vai thật
       const hipVisible = (lm[23]?.visibility ?? 0) > 0.35 && (lm[24]?.visibility ?? 0) > 0.35 && lHi.y < 1.08 && rHi.y < 1.08;
+      lowerBodyVisible = hipVisible;
       if (hipVisible) {
         smoothPoint(pose.lHip, lHi.x, lHi.y);
         smoothPoint(pose.rHip, rHi.x, rHi.y);
@@ -1121,16 +1277,20 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
     if (use3dOverlay) {
       ensure3dOverlay();
       if (ar3dState === "ready" && ar3d) {
+        // Nếu ảnh shop có người mẫu mặc sẵn, ưu tiên phom 3D sạch lấy đúng màu chủ đạo (không dính mặt/tay mẫu lên người bạn)
+        const cleanFront = cutoutHasModel ? null : (sourceImg || null);
         ar3d.setGarment({
           category: cat,
           fabric: product.fabric || "medium",
-          colorHex: product.colorHex || "#c5bbf5",
-          frontCanvas: sourceImg || null
+          colorHex: (cutoutHasModel && cutoutDominantHex) ? cutoutDominantHex : (product.colorHex || "#c5bbf5"),
+          frontCanvas: cleanFront
         });
         const simYaw = mode === "sim" ? Math.sin(performance.now() * 0.0011) * 0.22 : torsoYaw;
         const glCanvas = ar3d.render(w, h, lm, {
           category: cat,
           scale,
+          fitScaleX: product.fitScaleX || 1,
+          fitScaleY: product.fitScaleY || 1,
           ambientLight,
           yaw: simYaw
         });
@@ -1146,10 +1306,10 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
     }
 
     garmentCtx.clearRect(0, 0, w, h);
-    if (sourceImg && (sourceImg.width || sourceImg.naturalWidth)) {
-      drawWarpedImageMesh(garmentCtx, sourceImg, w, h, lm, cat, scale);
+    if (!cutoutHasModel && sourceImg && (sourceImg.width || sourceImg.naturalWidth)) {
+      drawWarpedImageMesh(garmentCtx, sourceImg, w, h, lm, cat, scale * (product.fitScaleX || 1));
     } else {
-      drawTailoredGarment(garmentCtx, w, h, lm, cat, scale, product.colorHex || "#c5bbf5");
+      drawTailoredGarment(garmentCtx, w, h, lm, cat, scale * (product.fitScaleX || 1), (cutoutHasModel && cutoutDominantHex) ? cutoutDominantHex : (product.colorHex || "#c5bbf5"));
     }
 
     ctx.save();
@@ -1216,8 +1376,13 @@ export function createArTryon({ video, canvas, onStatus, onBlocked, onDropImage 
     }
 
     // Nhãn trạng thái gọn tối giản ở góc trên trái (ngay dưới badge Size)
+    const isBottomCat = product?.category === "pants" || product?.category === "skirt";
     const labelText = mode === "camera"
-      ? (aiStatus === "ready" && hasLivePose ? "● Đang bám khớp 3D trực tiếp · Không lưu ảnh" : "● Đang tự cân vai 3D trực tiếp · Kéo áo để tinh chỉnh")
+      ? (isBottomCat && !lowerBodyVisible
+        ? "● Đang quay nửa thân trên · Lùi xa thêm hoặc bấm Thử đồ AI"
+        : aiStatus === "ready" && hasLivePose
+          ? "● Đang bám khớp 3D trực tiếp · Không lưu ảnh"
+          : "● Đang tự cân vai 3D trực tiếp · Kéo áo để tinh chỉnh")
       : "● Chế độ gương mẫu · Kéo áo hoặc thả ảnh áo vào đây";
     ctx.font = "700 9.5px Inter, system-ui, sans-serif";
     const lw = ctx.measureText(labelText).width + 18;

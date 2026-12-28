@@ -49,6 +49,7 @@
 #safefit-widget .sf-size{height:30px;min-width:40px;padding:0 10px;border:1px solid #dddad2;background:#fff;border-radius:999px;color:#333;font-family:inherit;font-size:11.5px;font-weight:750;line-height:1;cursor:pointer;transition:background .12s,border-color .12s}
 #safefit-widget .sf-size:hover{border-color:#141414;background:#f7f5ff}
 #safefit-widget .sf-size.active{background:#141414;border-color:#141414;color:#ffffff}
+#safefit-widget .sf-size.best::after{content:" ★";font-size:9px}
 
 #safefit-widget .sf-action-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:7px;margin-top:11px}
 #safefit-widget .sf-tryon-open{width:100%;height:34px;margin-top:0;border:0;border-radius:999px;background:#141414;color:#ffffff;font-family:inherit;font-size:11px;font-weight:750;cursor:pointer;transition:opacity .15s}
@@ -181,6 +182,7 @@ html.sf-modal-open{overflow:hidden!important}
 #safefit-tryon .sf-control-block>label strong{float:right;color:#141414;font-size:13.5px}
 
 #safefit-tryon .sf-garment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#safefit-tryon .sf-garment-options.single{grid-template-columns:1fr}
 #safefit-tryon .sf-garment{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px 6px 6px;border:1px solid #e2e0d8;border-radius:12px;background:#fff;color:#333;font:inherit;font-size:10.5px;font-weight:650;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
 #safefit-tryon .sf-garment:hover{border-color:#141414;background:#faf9f6}
 #safefit-tryon .sf-garment.active{border-color:#141414;background:#141414;color:#ffffff}
@@ -191,12 +193,19 @@ html.sf-modal-open{overflow:hidden!important}
 #safefit-tryon .sf-garment-text small{font-size:9px;font-weight:500;color:#7a7982}
 #safefit-tryon .sf-garment.active .sf-garment-text small{color:#ddd6fa}
 
-#safefit-tryon .sf-color-options{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+#safefit-tryon .sf-color-options{display:grid;gap:6px;margin-top:9px;padding:9px 10px;border:1px solid #eceae2;border-radius:12px;background:#faf9f6}
 #safefit-tryon .sf-color-options[hidden]{display:none}
-#safefit-tryon .sf-color-options>span{font-size:10px;font-weight:650;color:#66656e;margin-right:2px}
-#safefit-tryon .sf-color{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border:1px solid #e2e0d8;border-radius:999px;background:#fff;color:#444;font:inherit;font-size:10px;font-weight:650;cursor:pointer}
-#safefit-tryon .sf-color i{display:block;width:13px;height:13px;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1px #00000024}
-#safefit-tryon .sf-color.active{border-color:#141414;box-shadow:0 0 0 1px #141414;background:#f6f4fe;color:#141414}
+#safefit-tryon .sf-color-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10.5px;color:#5d5b66}
+#safefit-tryon .sf-color-head b{color:#141414;font-weight:750}
+#safefit-tryon .sf-color-head small{font-size:9.5px;color:#7a7885}
+#safefit-tryon .sf-color-heat-note{padding:2px 7px;border-radius:999px;background:#eafbd0;color:#141414;font-size:9px;font-weight:700}
+#safefit-tryon .sf-swatch-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#safefit-tryon .sf-swatch{position:relative;width:24px;height:24px;padding:0;border:2px solid #ffffff;border-radius:50%;background-size:cover;background-position:center;box-shadow:0 0 0 1px #c7c4bc;cursor:pointer;flex:none;transition:transform .12s,box-shadow .12s}
+#safefit-tryon .sf-swatch:hover{transform:scale(1.12)}
+#safefit-tryon .sf-swatch.active{box-shadow:0 0 0 2px #141414}
+#safefit-tryon .sf-color-picker{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border:1px solid #dcdad2;border-radius:999px;background:#ffffff;color:#333;font:inherit;font-size:10px;font-weight:650;cursor:pointer}
+#safefit-tryon .sf-color-picker:hover{border-color:#141414;background:#eafbd0;color:#141414}
+#safefit-tryon .sf-custom-color{width:16px;height:16px;padding:0;margin:0;border:0;background:none;cursor:pointer;border-radius:50%}
 
 #safefit-tryon .sf-rot-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:5px}
 #safefit-tryon .sf-rot-head label{margin:0;font-size:11px;font-weight:750;color:#141414;display:inline-flex;align-items:center;gap:6px}
@@ -209,6 +218,8 @@ html.sf-modal-open{overflow:hidden!important}
 #safefit-tryon .sf-rotation{cursor:ew-resize}
 #safefit-tryon .sf-range-labels{display:flex;justify-content:space-between;margin-top:4px;color:#82818c;font-size:9.5px}
 #safefit-tryon .sf-range-labels span.active{color:#141414;font-weight:800}
+#safefit-tryon .sf-range-labels span.best::after{content:" ★";font-size:9px}
+#safefit-tryon .sf-chart tr.best th::after{content:" ★";font-size:9px;color:#141414}
 
 #safefit-tryon .sf-size-head-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
 #safefit-tryon .sf-size-head-row label{margin:0;font-size:11px;font-weight:750;color:#141414}
